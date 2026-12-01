@@ -5,6 +5,7 @@ import { usePseudo } from '../hooks/usePseudo'
 import { pendingJoinCode } from '../lib/pendingJoin'
 import { DISCLAIMER } from '../lib/signalTexts'
 import { supabase } from '../lib/supabase'
+import { CoinPrefsProvider } from './CoinPrefsProvider'
 import { PseudoModal } from './PseudoModal'
 
 const TABS = [
@@ -12,6 +13,8 @@ const TABS = [
   { to: '/signaux', label: 'Signaux', end: false },
   { to: '/portefeuille', label: 'Portefeuille', end: false },
   { to: '/backtest', label: 'Backtest', end: false },
+  { to: '/mes-coins', label: 'Mes coins', end: false },
+  { to: '/lexique', label: 'Lexique', end: false },
 ] as const
 
 /** Cadre commun des écrans connectés : titre, onglets, pseudo, déconnexion, pied de page. */
@@ -68,7 +71,9 @@ export function AppShell() {
         </nav>
       </header>
 
-      <Outlet context={state satisfies MarketState} />
+      <CoinPrefsProvider>
+        <Outlet context={state satisfies MarketState} />
+      </CoinPrefsProvider>
 
       {editingPseudo && userId && pseudo !== null && (
         <PseudoModal

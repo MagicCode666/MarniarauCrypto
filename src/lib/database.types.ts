@@ -36,6 +36,12 @@ export type Database = {
         Update: never
         Relationships: []
       }
+      hidden_coins: {
+        Row: { user_id: string; coin_id: string; created_at: string }
+        Insert: { coin_id: string }
+        Update: never
+        Relationships: []
+      }
       price_history: {
         Row: { coin_id: string; day: string; close_eur: number }
         Insert: never

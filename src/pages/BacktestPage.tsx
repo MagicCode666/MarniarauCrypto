@@ -3,6 +3,7 @@ import { useOutletContext } from 'react-router-dom'
 import { BacktestChart } from '../components/BacktestChart'
 import { Change } from '../components/Change'
 import { MarketStatus } from '../components/MarketStatus'
+import { useVisibleCoins } from '../hooks/useHiddenCoins'
 import { useHistory } from '../hooks/useHistory'
 import type { MarketState } from '../hooks/useMarket'
 import {
@@ -46,7 +47,8 @@ type Run = { coinName: string; strategy: StrategyId; startDay: string; outcome: 
 /** Écran « Backtest » : rejoue une stratégie sur les prix passés, sans argent réel. */
 export function BacktestPage() {
   const state = useOutletContext<MarketState>()
-  const coins = useMemo(() => state.market?.coins ?? [], [state.market])
+  const allCoins = useMemo(() => state.market?.coins ?? [], [state.market])
+  const coins = useVisibleCoins(allCoins)
 
   const [coinChoice, setCoinChoice] = useState<string | null>(null)
   const [strategy, setStrategy] = useState<StrategyId>('rsi')
