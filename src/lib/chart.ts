@@ -17,6 +17,27 @@ export function toPoints(values: number[], width: number, height: number, pad = 
   }))
 }
 
+/**
+ * Comme `toPoints`, mais sur une échelle verticale imposée (min et max communs à plusieurs courbes
+ * à comparer). Une échelle plate place la courbe au milieu.
+ */
+export function toPointsOnScale(
+  values: number[],
+  min: number,
+  max: number,
+  width: number,
+  height: number,
+  pad = 2,
+): Point[] {
+  const span = max - min
+  const innerW = width - pad * 2
+  const innerH = height - pad * 2
+  return values.map((v, i) => ({
+    x: pad + (values.length === 1 ? innerW / 2 : (i / (values.length - 1)) * innerW),
+    y: pad + (span === 0 ? innerH / 2 : (1 - (v - min) / span) * innerH),
+  }))
+}
+
 /** Attribut `points` d'une polyligne SVG. */
 export function toPolyline(values: number[], width: number, height: number, pad = 2): string {
   return toPoints(values, width, height, pad)

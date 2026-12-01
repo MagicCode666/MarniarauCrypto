@@ -2,6 +2,7 @@ import { HashRouter, Navigate, Route, Routes, useSearchParams } from 'react-rout
 import { useAuth } from './auth/AuthProvider'
 import { AppShell } from './components/AppShell'
 import { rememberJoinCode } from './lib/pendingJoin'
+import { BacktestPage } from './pages/BacktestPage'
 import { HomePage } from './pages/HomePage'
 import { JoinPage } from './pages/JoinPage'
 import { LoginPage } from './pages/LoginPage'
@@ -26,6 +27,7 @@ export function AppRoutes() {
           <Route index element={<HomePage />} />
           <Route path="signaux" element={<SignalsPage />} />
           <Route path="portefeuille" element={<PortfolioPage />} />
+          <Route path="backtest" element={<BacktestPage />} />
           <Route path="rejoindre" element={<JoinPage />} />
         </Route>
       ) : (

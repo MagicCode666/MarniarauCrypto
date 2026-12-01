@@ -53,6 +53,36 @@ export function rsi(closes: number[], period = RSI_PERIOD): number | null {
   return Math.round((100 - 100 / (1 + avgGain / avgLoss)) * 100) / 100
 }
 
+/**
+ * RSI de Wilder pour chaque jour : la case i vaut `rsi(closes.slice(0, i + 1))` (même arrondi,
+ * même null), calculée en un seul passage. Sert au backtest, qui a besoin du RSI de chaque jour.
+ */
+export function rsiSeries(closes: number[], period = RSI_PERIOD): (number | null)[] {
+  const out: (number | null)[] = closes.map(() => null)
+  if (closes.length < period + 1) return out
+  const gains: number[] = []
+  const losses: number[] = []
+  for (let i = 1; i < closes.length; i++) {
+    const d = closes[i] - closes[i - 1]
+    gains.push(Math.max(d, 0))
+    losses.push(Math.max(-d, 0))
+  }
+  let avgGain = gains.slice(0, period).reduce((a, b) => a + b, 0) / period
+  let avgLoss = losses.slice(0, period).reduce((a, b) => a + b, 0) / period
+  const value = () => {
+    if (avgGain === 0 && avgLoss === 0) return null
+    if (avgLoss === 0) return 100
+    return Math.round((100 - 100 / (1 + avgGain / avgLoss)) * 100) / 100
+  }
+  out[period] = value()
+  for (let i = period; i < gains.length; i++) {
+    avgGain = (avgGain * (period - 1) + gains[i]) / period
+    avgLoss = (avgLoss * (period - 1) + losses[i]) / period
+    out[i + 1] = value()
+  }
+  return out
+}
+
 export type Macd = {
   /** EMA 12 − EMA 26, dernière valeur (non arrondie : le signe compte pour les petits prix). */
   macd: number
