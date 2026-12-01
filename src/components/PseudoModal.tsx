@@ -8,11 +8,14 @@ export function PseudoModal({
   current,
   onClose,
   onSaved,
+  onDeleteAccount,
 }: {
   userId: string
   current: string
   onClose: () => void
   onSaved: () => void
+  /** Propose « Supprimer mon compte » ; absent quand la fenêtre sert juste à choisir un pseudo. */
+  onDeleteAccount?: () => void
 }) {
   const [value, setValue] = useState(current)
   const [busy, setBusy] = useState(false)
@@ -63,6 +66,21 @@ export function PseudoModal({
           {busy ? 'Enregistrement…' : 'Enregistrer'}
         </button>
       </form>
+      {onDeleteAccount && (
+        <section className="mt-6 flex flex-col gap-2 border-t border-line pt-4">
+          <h3 className="text-sm font-semibold">Supprimer mon compte</h3>
+          <p className="text-sm text-muted">
+            Supprime ton compte et tes données. Cette action est définitive.
+          </p>
+          <button
+            type="button"
+            onClick={onDeleteAccount}
+            className="self-start rounded border border-down px-3 py-1.5 text-sm text-down"
+          >
+            Supprimer mon compte…
+          </button>
+        </section>
+      )}
     </Modal>
   )
 }

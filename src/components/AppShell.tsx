@@ -5,7 +5,9 @@ import { usePseudo } from '../hooks/usePseudo'
 import { pendingJoinCode } from '../lib/pendingJoin'
 import { DISCLAIMER } from '../lib/signalTexts'
 import { supabase } from '../lib/supabase'
+import { useAuth } from '../auth/AuthProvider'
 import { CoinPrefsProvider } from './CoinPrefsProvider'
+import { DeleteAccountModal } from './DeleteAccountModal'
 import { PseudoModal } from './PseudoModal'
 
 const TABS = [
@@ -22,6 +24,8 @@ export function AppShell() {
   const state = useMarket()
   const { pseudo, userId, reload } = usePseudo()
   const [editingPseudo, setEditingPseudo] = useState(false)
+  const [deletingAccount, setDeletingAccount] = useState(false)
+  const email = useAuth().session?.user.email ?? null
   const navigate = useNavigate()
   const { pathname } = useLocation()
 
@@ -80,11 +84,19 @@ export function AppShell() {
           userId={userId}
           current={pseudo}
           onClose={() => setEditingPseudo(false)}
+          onDeleteAccount={() => {
+            setEditingPseudo(false)
+            setDeletingAccount(true)
+          }}
           onSaved={() => {
             setEditingPseudo(false)
             reload()
           }}
         />
+      )}
+
+      {deletingAccount && email && (
+        <DeleteAccountModal email={email} onClose={() => setDeletingAccount(false)} />
       )}
 
       <footer className="mt-auto flex flex-col gap-1 text-xs text-muted">

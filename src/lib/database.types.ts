@@ -345,6 +345,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      account_deletion_blockers: {
+        Args: never
+        Returns: {
+          member_count: number
+          name: string
+          portfolio_id: string
+        }[]
+      }
       archive_portfolio: { Args: { p_portfolio: string }; Returns: undefined }
       buy_coin: {
         Args: {
@@ -379,6 +387,7 @@ export type Database = {
       }
       create_personal_portfolio: { Args: { p_user: string }; Returns: string }
       create_shared_portfolio: { Args: { p_name: string }; Returns: string }
+      delete_my_account: { Args: never; Returns: undefined }
       internal_cash: { Args: { p_portfolio: string }; Returns: number }
       internal_held: {
         Args: { p_coin: string; p_portfolio: string }
