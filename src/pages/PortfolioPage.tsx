@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
+import { useVisibleCoins } from '../hooks/useHiddenCoins'
 import { BuyModal } from '../components/BuyModal'
 import { Change } from '../components/Change'
 import { CreateSharedModal } from '../components/CreateSharedModal'
@@ -77,6 +78,8 @@ export function PortfolioPage() {
   const [notice, setNotice] = useState<string | null>(null)
 
   const coins = useMemo(() => market.market?.coins ?? [], [market.market])
+  // Les prix servent à valoriser toutes les positions ; on n'offre à l'achat que les cryptos affichées
+  const buyable = useVisibleCoins(coins)
   const byId = useMemo(() => new Map(coins.map((c) => [c.coinId, c])), [coins])
   const prices = useMemo(
     () => Object.fromEntries(coins.map((c) => [c.coinId, c.priceEur])),
@@ -420,7 +423,7 @@ export function PortfolioPage() {
           portfolioId={data.portfolio.id}
           feeRate={data.portfolio.feeRate}
           cash={data.cash}
-          coins={coins}
+          coins={buyable}
           onClose={() => setModal(null)}
           onDone={afterTrade}
         />

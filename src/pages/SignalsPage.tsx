@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { Change } from '../components/Change'
+import { EmptyCoins } from '../components/EmptyCoins'
 import { MarketStatus } from '../components/MarketStatus'
 import { SignalBadge } from '../components/SignalBadge'
 import { SignalModal } from '../components/SignalModal'
 import { useCloses } from '../hooks/useCloses'
+import { useVisibleCoins } from '../hooks/useHiddenCoins'
 import type { MarketState } from '../hooks/useMarket'
 import { formatEur, formatSigned } from '../lib/format'
 import { analyze, type Analysis } from '../lib/indicators'
@@ -98,7 +100,8 @@ function SignalCell({ analysis }: { analysis: Row['analysis'] }) {
 /** Écran « Signaux » : RSI, MACD et signal composite par crypto, détail du score en modale. */
 export function SignalsPage() {
   const state = useOutletContext<MarketState>()
-  const coins = useMemo(() => state.market?.coins ?? [], [state.market])
+  const allCoins = useMemo(() => state.market?.coins ?? [], [state.market])
+  const coins = useVisibleCoins(allCoins)
   const closes = useCloses(useMemo(() => coins.map((c) => c.coinId), [coins]))
   const [sort, setSort] = useState<Sort>({ key: 'signal', dir: 'desc' })
   const [openId, setOpenId] = useState<string | null>(null)
@@ -131,6 +134,8 @@ export function SignalsPage() {
     <main className="flex flex-col gap-5">
       <p className="border-l-4 border-line pl-3 text-sm text-muted">{DISCLAIMER}</p>
       <MarketStatus state={state} />
+
+      {state.market && coins.length === 0 && <EmptyCoins />}
 
       <div className="overflow-x-auto rounded-lg border border-line">
         <table className="w-full border-collapse text-sm">

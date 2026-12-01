@@ -4,8 +4,10 @@ import { AppShell } from './components/AppShell'
 import { rememberJoinCode } from './lib/pendingJoin'
 import { BacktestPage } from './pages/BacktestPage'
 import { HomePage } from './pages/HomePage'
+import { LexiconPage } from './pages/LexiconPage'
 import { JoinPage } from './pages/JoinPage'
 import { LoginPage } from './pages/LoginPage'
+import { MyCoinsPage } from './pages/MyCoinsPage'
 import { PortfolioPage } from './pages/PortfolioPage'
 import { SignalsPage } from './pages/SignalsPage'
 
@@ -28,6 +30,8 @@ export function AppRoutes() {
           <Route path="signaux" element={<SignalsPage />} />
           <Route path="portefeuille" element={<PortfolioPage />} />
           <Route path="backtest" element={<BacktestPage />} />
+          <Route path="mes-coins" element={<MyCoinsPage />} />
+          <Route path="lexique" element={<LexiconPage />} />
           <Route path="rejoindre" element={<JoinPage />} />
         </Route>
       ) : (

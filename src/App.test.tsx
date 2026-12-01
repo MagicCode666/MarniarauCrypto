@@ -9,6 +9,9 @@ vi.mock('./hooks/usePseudo', () => ({
   usePseudo: () => ({ pseudo: 'Nico', userId: 'u1', reload: vi.fn() }),
 }))
 vi.mock('./hooks/usePortfolio', () => ({ SELECTED_KEY: 'marniarau:portfolio' }))
+vi.mock('./components/CoinPrefsProvider', () => ({
+  CoinPrefsProvider: ({ children }: { children: unknown }) => children,
+}))
 const closes = vi.fn()
 vi.mock('./hooks/useCloses', () => ({ useCloses: () => closes() }))
 const useMarket = vi.fn()
