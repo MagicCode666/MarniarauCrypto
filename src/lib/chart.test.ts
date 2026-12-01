@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changeOver, toPoints, toPolyline } from './chart'
+import { changeOver, toPoints, toPolyline, toPointsOnScale } from './chart'
 
 describe('chart', () => {
   it('place la valeur max en haut et la valeur min en bas', () => {
@@ -25,5 +25,20 @@ describe('chart', () => {
     expect(changeOver([100, 50])).toBeCloseTo(-50)
     expect(changeOver([100])).toBeNull()
     expect(changeOver([0, 5])).toBeNull()
+  })
+})
+
+describe('toPointsOnScale', () => {
+  it('place deux courbes sur la même échelle verticale', () => {
+    // échelle 0..100 : 50 est au milieu, quelle que soit la série
+    const a = toPointsOnScale([0, 50, 100], 0, 100, 100, 100, 0)
+    const b = toPointsOnScale([40, 50, 60], 0, 100, 100, 100, 0)
+    expect(a.map((p) => p.y)).toEqual([100, 50, 0])
+    expect(b.map((p) => p.y)).toEqual([60, 50, 40])
+    expect(a.map((p) => p.x)).toEqual([0, 50, 100])
+  })
+
+  it('trace une échelle plate au milieu', () => {
+    expect(toPointsOnScale([5, 5], 5, 5, 100, 100, 0).map((p) => p.y)).toEqual([50, 50])
   })
 })

@@ -11,6 +11,7 @@ const TABS = [
   { to: '/', label: 'Prix', end: true },
   { to: '/signaux', label: 'Signaux', end: false },
   { to: '/portefeuille', label: 'Portefeuille', end: false },
+  { to: '/backtest', label: 'Backtest', end: false },
 ] as const
 
 /** Cadre commun des écrans connectés : titre, onglets, pseudo, déconnexion, pied de page. */
