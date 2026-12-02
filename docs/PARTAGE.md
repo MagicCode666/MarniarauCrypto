@@ -62,9 +62,7 @@ avec eux. Ses anciennes transactions restent (le cash doit rester exact) et appa
 
 ## Points d'attention
 
-- Un compte supprimé garde ses transactions dans les portefeuilles partagés (auteur devenu inconnu).
-  Si c'est le propriétaire qui supprime son compte, le portefeuille partagé n'a plus de propriétaire :
-  le traitement de la suppression de compte est prévu plus tard.
+- Suppression de compte : voir la section suivante.
 - Il n'y a pas de limitation du nombre d'essais de code : le code est assez long pour que deviner soit
   impraticable.
 
@@ -74,3 +72,20 @@ Les tests SQL rejouent les migrations sur PGlite et couvrent chaque règle (code
 révoqué, réutilisé, déjà membre, portefeuille plein ou archivé, rôles, retrait, départ, archivage,
 remise à zéro, visibilité des pseudos, écritures directes refusées). Chaque règle de sécurité a été
 cassée volontairement, un test a échoué à chaque fois.
+
+## Suppression de compte
+
+Depuis la fenêtre « Mon pseudo », bouton « Supprimer mon compte… ». Il faut **retaper son mot de
+passe** (revérifié par Supabase juste avant, une session laissée ouverte ne suffit pas).
+
+- Supprimés : le compte, le profil, les cryptos masquées, les portefeuilles dont la personne est la
+  **seule membre** (son portefeuille personnel, ses anciens portefeuilles archivés par remise à zéro,
+  un partagé resté vide), avec leurs transactions.
+- Conservées : ses transactions dans un portefeuille où d'autres restent membres, avec un auteur
+  devenu inconnu, pour que le cash des autres reste exact. Les invitations qu'elle a créées ou
+  utilisées perdent simplement leur auteur.
+- **Refusée** si elle est propriétaire d'un portefeuille partagé actif où d'autres sont membres : la
+  fenêtre liste ces portefeuilles, elle doit d'abord les **archiver** (Membres, « Archiver ce
+  portefeuille »), ce qui les ferme pour tout le monde. Il n'y a pas de transfert de propriété.
+- Côté base : fonctions `account_deletion_blockers()` et `delete_my_account()` (sans paramètre : elle
+  ne vise jamais que l'appelant), migration `20261201200000_account_deletion.sql`.

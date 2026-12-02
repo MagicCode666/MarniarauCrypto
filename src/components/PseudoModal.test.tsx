@@ -55,4 +55,24 @@ describe('PseudoModal', () => {
     expect(await screen.findByText('erreur de base')).toBeTruthy()
     expect(onSaved).not.toHaveBeenCalled()
   })
+
+  it('ne propose la suppression du compte que si on lui donne l’action', () => {
+    renderModal()
+    expect(screen.queryByRole('button', { name: /Supprimer mon compte/ })).toBeNull()
+  })
+
+  it('ouvre la suppression du compte à la demande', () => {
+    const onDeleteAccount = vi.fn()
+    render(
+      <PseudoModal
+        userId="u1"
+        current="Nico"
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+        onDeleteAccount={onDeleteAccount}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Supprimer mon compte/ }))
+    expect(onDeleteAccount).toHaveBeenCalled()
+  })
 })
