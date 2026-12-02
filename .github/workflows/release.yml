@@ -1,0 +1,20 @@
+name: Version
+
+# Ouvre (et tient à jour) une PR « chore: release x.y.z » à partir des commits fusionnés dans main.
+# La fusionner met à jour package.json, CHANGELOG.md et crée le tag + la release GitHub.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: googleapis/release-please-action@v4
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
