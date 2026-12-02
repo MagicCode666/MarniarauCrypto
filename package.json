@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b && tsc -p worker",
+    "types": "npx supabase gen types typescript --remote --schema public > src/lib/database.types.ts && prettier --write src/lib/database.types.ts",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

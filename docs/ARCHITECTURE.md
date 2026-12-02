@@ -48,3 +48,13 @@ Collecteur (Cloudflare Worker, cron) ──► CoinGecko        ▼
 - `supabase/migrations/` : le schéma SQL ; `supabase/tests/` rejoue les migrations sur PGlite.
 - `prototype/` : l'ancien prototype (FastAPI + React), conservé comme référence des règles métier
   (indicateurs, backtest, catégories). Il n'est plus lancé.
+
+## Types de la base
+
+`src/lib/database.types.ts` est **généré** à partir de la base de production : ne pas l'éditer à la
+main. Après chaque migration appliquée, relancer `npm run types` (CLI Supabase connecté au projet)
+et committer le résultat.
+
+Les colonnes texte à valeurs fixes (`role`, `kind`, `side`…) arrivent typées `string` : les types
+générés ignorent les contraintes `check`. `src/lib/portfolioApi.ts` vérifie ces valeurs à l'entrée
+(`oneOf`) et lève une erreur sur une valeur inattendue, plutôt que de la croire.

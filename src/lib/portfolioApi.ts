@@ -1,5 +1,13 @@
 import { supabase } from './supabase'
-import type { Invitation, Member, PortfolioInfo, Position, Transaction } from './portfolio'
+import type {
+  Invitation,
+  Member,
+  PortfolioInfo,
+  PortfolioKind,
+  Position,
+  Role,
+  Transaction,
+} from './portfolio'
 
 export const PAGE_SIZE = 50
 
@@ -9,7 +17,7 @@ type TransactionRow = {
   id: number
   user_id: string | null
   coin_id: string
-  side: 'buy' | 'sell'
+  side: string
   quantity: number
   price_eur: number
   fee_eur: number
@@ -18,12 +26,22 @@ type TransactionRow = {
   created_at: string
 }
 
+/**
+ * Les colonnes « texte à valeurs fixes » de la base arrivent typées `string` (les types générés
+ * ne connaissent pas les contraintes check). On vérifie la valeur plutôt que de la croire.
+ */
+function oneOf<T extends string>(value: string, allowed: readonly T[], what: string): T {
+  const found = allowed.find((a) => a === value)
+  if (found === undefined) throw new Error(`Valeur inattendue pour ${what} : « ${value} »`)
+  return found
+}
+
 export function toTransaction(r: TransactionRow): Transaction {
   return {
     id: r.id,
     userId: r.user_id,
     coinId: r.coin_id,
-    side: r.side,
+    side: oneOf(r.side, ['buy', 'sell'], 'le sens de la transaction'),
     quantity: Number(r.quantity),
     priceEur: Number(r.price_eur),
     feeEur: Number(r.fee_eur),
@@ -47,8 +65,8 @@ export async function listPortfolios(): Promise<PortfolioInfo[]> {
   return data.map((p) => ({
     id: p.id,
     name: p.name,
-    kind: p.kind,
-    role: p.role,
+    kind: oneOf<PortfolioKind>(p.kind, ['personal', 'shared'], 'le type de portefeuille'),
+    role: oneOf<Role>(p.role, ['owner', 'editor', 'viewer'], 'le rôle'),
     initialCash: Number(p.initial_cash),
     feeRate: Number(p.fee_rate),
     memberCount: Number(p.member_count),
@@ -128,7 +146,11 @@ export async function resetPortfolio(portfolioId: string): Promise<void> {
 export async function loadMembers(portfolioId: string): Promise<Member[]> {
   const { data, error } = await supabase.rpc('list_members', { p_portfolio: portfolioId })
   if (error) throw error
-  return data.map((m) => ({ userId: m.user_id, pseudo: m.pseudo, role: m.role }))
+  return data.map((m) => ({
+    userId: m.user_id,
+    pseudo: m.pseudo,
+    role: oneOf<Role>(m.role, ['owner', 'editor', 'viewer'], 'le rôle'),
+  }))
 }
 
 export async function createSharedPortfolio(name: string): Promise<string> {
@@ -161,7 +183,7 @@ export async function listInvitations(portfolioId: string): Promise<Invitation[]
   if (error) throw error
   return data.map((i) => ({
     id: i.id,
-    role: i.role,
+    role: oneOf(i.role, ['editor', 'viewer'], 'le rôle de l’invitation'),
     createdAt: i.created_at,
     expiresAt: i.expires_at,
     usedAt: i.used_at,
