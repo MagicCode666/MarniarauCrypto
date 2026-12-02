@@ -346,7 +346,7 @@ export type Database = {
     }
     Functions: {
       account_deletion_blockers: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           member_count: number
           name: string
@@ -387,7 +387,10 @@ export type Database = {
       }
       create_personal_portfolio: { Args: { p_user: string }; Returns: string }
       create_shared_portfolio: { Args: { p_name: string }; Returns: string }
-      delete_my_account: { Args: never; Returns: undefined }
+      delete_my_account: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       internal_cash: { Args: { p_portfolio: string }; Returns: number }
       internal_held: {
         Args: { p_coin: string; p_portfolio: string }
