@@ -4,3 +4,6 @@ node_modules
 prototype
 package-lock.json
 supabase/.temp
+
+# Généré par release-please
+CHANGELOG.md
