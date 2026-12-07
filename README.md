@@ -17,3 +17,10 @@ npm run lint && npm run typecheck && npm test && npm run build
 ```
 
 Commits au format Conventional Commits (vérifié par commitlint).
+
+## Versions
+
+La version affichée dans l'appli vient de `package.json`, tenue à jour par release-please. À chaque
+fusion dans `main`, il ouvre ou met à jour une PR « chore: release x.y.z » à partir des commits
+conventionnels (`feat:` monte la version mineure, `fix:` la correction). La fusionner publie la
+version : `package.json`, `CHANGELOG.md`, tag et release GitHub.
