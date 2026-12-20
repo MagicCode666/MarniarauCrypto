@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/MagicCode666/MarniarauCrypto/compare/v0.1.0...v0.2.0) (2026-12-20)
+
+
+### Features
+
+* barre de navigation en bas sur mobile, onglet marché et menu plus ([#16](https://github.com/MagicCode666/MarniarauCrypto/issues/16)) ([550f4e6](https://github.com/MagicCode666/MarniarauCrypto/commit/550f4e629c935394fd30552e3d15f5c8bb9f799e))
+
 ## 0.1.0 (2026-12-07)
 
 
