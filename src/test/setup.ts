@@ -19,3 +19,6 @@ if (typeof window !== 'undefined' && !window.matchMedia) {
       dispatchEvent: () => false,
     }) as MediaQueryList
 }
+
+// jsdom n'implémente pas le défilement : l'application remonte en haut à chaque changement d'écran.
+if (typeof window !== 'undefined') window.scrollTo = () => undefined

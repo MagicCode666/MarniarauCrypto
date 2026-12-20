@@ -265,7 +265,7 @@ export function BacktestPage() {
           </div>
 
           {ok.trades.length > 0 && (
-            <div className="overflow-x-auto rounded-lg border border-line">
+            <div className="relative overflow-x-auto rounded-lg border border-line">
               <table className="w-full border-collapse text-sm">
                 <caption className="px-3 py-2 text-left text-sm font-semibold">
                   Opérations ({ok.trades.length})

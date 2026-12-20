@@ -41,6 +41,11 @@ export function AppShell() {
   const isMobile = useIsMobile()
   const signOut = () => void supabase.auth.signOut()
 
+  // Nouvel écran : on repart du haut de la page.
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [pathname])
+
   // Un lien d'invitation ouvert avant la connexion : on propose maintenant de rejoindre.
   useEffect(() => {
     if (pathname !== '/rejoindre' && pendingJoinCode()) navigate('/rejoindre', { replace: true })

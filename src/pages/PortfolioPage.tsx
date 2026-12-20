@@ -266,7 +266,7 @@ export function PortfolioPage() {
                   ` Achète une crypto pour commencer (${formatEur(valuation.cashEur)} disponibles).`}
               </p>
             ) : (
-              <div className="overflow-x-auto rounded-lg border border-line">
+              <div className="relative overflow-x-auto rounded-lg border border-line">
                 <table className="w-full border-collapse text-sm">
                   <thead className="bg-surface text-xs uppercase tracking-wide text-muted">
                     <tr>
@@ -344,7 +344,7 @@ export function PortfolioPage() {
             {pf.transactions.length === 0 ? (
               <p className="text-sm text-muted">Aucune transaction pour l’instant.</p>
             ) : (
-              <div className="overflow-x-auto rounded-lg border border-line">
+              <div className="relative overflow-x-auto rounded-lg border border-line">
                 <table className="w-full border-collapse text-sm">
                   <thead className="bg-surface text-xs uppercase tracking-wide text-muted">
                     <tr>
