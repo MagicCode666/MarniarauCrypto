@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('./lib/supabase', () => ({ supabase: { auth: { signOut: vi.fn() } } }))
 const useAuth = vi.fn()
@@ -126,5 +126,88 @@ describe('routes', () => {
     useMarket.mockReturnValue({ status: 'ready', market: { coins: [], updatedAt: null } })
     renderAt('/')
     expect(screen.getByRole('button', { name: 'Nico' })).toBeTruthy()
+  })
+})
+
+describe('navigation mobile', () => {
+  const realMatchMedia = window.matchMedia
+  const signOut = vi.fn()
+  beforeEach(() => {
+    window.matchMedia = (query: string) =>
+      ({
+        ...realMatchMedia(query),
+        matches: query.includes('max-width') || query.includes('dark'),
+      }) as MediaQueryList
+    useAuth.mockReturnValue({ session: { user: { id: 'u1' } }, loading: false })
+    useMarket.mockReturnValue({
+      status: 'ready',
+      market: { coins: [bitcoin], updatedAt: bitcoin.updatedAt },
+    })
+    closes.mockReturnValue({ bitcoin: Array.from({ length: 60 }, (_, i) => 10 + i) })
+  })
+  afterEach(() => {
+    window.matchMedia = realMatchMedia
+    signOut.mockReset()
+  })
+
+  it('barre du bas : Marché actif sur Signaux, avec le sélecteur Prix | Signaux', () => {
+    renderAt('/signaux')
+    const bar = screen.getByRole('navigation', { name: 'Sections' })
+    const links = within(bar).getAllByRole('link')
+    expect(links.map((l) => l.textContent)).toEqual([
+      'Marché',
+      'Portefeuille',
+      'Backtest',
+      'Mes coins',
+    ])
+    expect(within(bar).getByRole('link', { name: 'Marché' }).getAttribute('aria-current')).toBe(
+      'page',
+    )
+    const market = screen.getByRole('navigation', { name: 'Marché' })
+    expect(within(market).getByRole('link', { name: 'Signaux' }).getAttribute('aria-current')).toBe(
+      'page',
+    )
+    // L'en-tête ne porte plus les boutons de compte.
+    expect(screen.queryByRole('button', { name: 'Nico' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Se déconnecter' })).toBeNull()
+  })
+
+  it('le sélecteur Prix | Signaux n’apparaît que dans le Marché', () => {
+    renderAt('/backtest')
+    expect(screen.queryByRole('navigation', { name: 'Marché' })).toBeNull()
+    const bar = screen.getByRole('navigation', { name: 'Sections' })
+    expect(within(bar).getByRole('link', { name: 'Backtest' }).getAttribute('aria-current')).toBe(
+      'page',
+    )
+    expect(
+      within(bar).getByRole('link', { name: 'Marché' }).getAttribute('aria-current'),
+    ).toBeNull()
+  })
+
+  it('« Plus » ouvre Lexique, pseudo et déconnexion, et se ferme par Échap', () => {
+    renderAt('/')
+    fireEvent.click(screen.getByRole('button', { name: 'Plus' }))
+    const sheet = screen.getByRole('dialog', { name: 'Plus' })
+    expect(within(sheet).getByRole('link', { name: 'Lexique' })).toBeTruthy()
+    expect(within(sheet).getByRole('button', { name: /Mon pseudo/ })).toBeTruthy()
+    expect(within(sheet).getByRole('button', { name: 'Se déconnecter' })).toBeTruthy()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'Plus' })).toBeNull()
+  })
+
+  it('« Plus » → Lexique affiche le lexique et ferme le panneau', () => {
+    renderAt('/')
+    fireEvent.click(screen.getByRole('button', { name: 'Plus' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Lexique' }))
+    expect(screen.queryByRole('dialog', { name: 'Plus' })).toBeNull()
+    expect(screen.getByText('Lexique', { selector: 'p' })).toBeTruthy()
+  })
+
+  it('« Plus » → Mon pseudo ouvre la fenêtre du pseudo', () => {
+    renderAt('/')
+    fireEvent.click(screen.getByRole('button', { name: 'Plus' }))
+    fireEvent.click(screen.getByRole('button', { name: /Mon pseudo/ }))
+    expect(screen.queryByRole('dialog', { name: 'Plus' })).toBeNull()
+    expect(screen.getByRole('dialog')).toBeTruthy()
   })
 })

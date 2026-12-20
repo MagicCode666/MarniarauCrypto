@@ -137,7 +137,7 @@ export function SignalsPage() {
 
       {state.market && coins.length === 0 && <EmptyCoins />}
 
-      <div className="overflow-x-auto rounded-lg border border-line">
+      <div className="relative overflow-x-auto rounded-lg border border-line">
         <table className="w-full border-collapse text-sm">
           <thead className="bg-surface">
             <tr>

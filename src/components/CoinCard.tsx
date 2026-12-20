@@ -8,7 +8,7 @@ export function CoinCard({ coin, onOpen }: { coin: CoinView; onOpen: () => void 
     <button
       type="button"
       onClick={onOpen}
-      className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-4 text-left hover:border-accent focus-visible:outline-2 focus-visible:outline-accent"
+      className="flex w-full flex-col gap-2 rounded-lg border border-line bg-surface p-4 text-left hover:border-accent focus-visible:outline-2 focus-visible:outline-accent"
     >
       <span className="flex items-baseline justify-between gap-2">
         <span className="font-semibold">{coin.name}</span>
