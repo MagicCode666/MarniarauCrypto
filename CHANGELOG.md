@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/MagicCode666/MarniarauCrypto/compare/v0.2.0...v0.3.0) (2026-12-20)
+
+
+### Features
+
+* fiabilité passée des signaux et trois nouvelles stratégies de backtest ([#18](https://github.com/MagicCode666/MarniarauCrypto/issues/18)) ([96369be](https://github.com/MagicCode666/MarniarauCrypto/commit/96369bedabb9e874e9ea16e777e377ab53415ef7))
+
 ## [0.2.0](https://github.com/MagicCode666/MarniarauCrypto/compare/v0.1.0...v0.2.0) (2026-12-20)
 
 
