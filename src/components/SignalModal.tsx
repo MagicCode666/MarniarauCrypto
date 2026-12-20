@@ -5,6 +5,7 @@ import { DISCLAIMER, HELP, rsiZone, SIGNAL_DESCRIPTIONS, SIGNAL_LABELS } from '.
 import { Modal } from './Modal'
 import { RsiBar } from './RsiBar'
 import { SignalBadge } from './SignalBadge'
+import { SignalHistorySection } from './SignalHistorySection'
 
 const pts = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0')
 
@@ -102,6 +103,8 @@ export function SignalModal({
             Calculé sur {analysis.closes} clôtures quotidiennes. La clôture du jour est le dernier
             prix relevé : le signal peut évoluer au fil de la journée.
           </p>
+
+          <SignalHistorySection coinId={coin.coinId} current={analysis.level} />
         </div>
       )}
 

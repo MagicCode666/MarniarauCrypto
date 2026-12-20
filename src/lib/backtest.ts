@@ -1,10 +1,10 @@
 // Backtest : rejoue une stratégie sur les clôtures quotidiennes passées. Calcul pur, sans réseau,
 // testé dans backtest.test.ts. Règles reprises du prototype, sauf deux points signalés ci-dessous.
 
-import { ema, rsiSeries } from './indicators'
+import { ema, macdSeries, rsiSeries, scoreSeries } from './indicators'
 import type { HistoryPoint } from './market'
 
-export type StrategyId = 'rsi' | 'golden_cross'
+export type StrategyId = 'rsi' | 'golden_cross' | 'macd_cross' | 'score' | 'dca'
 
 export const STRATEGIES: { id: StrategyId; label: string; description: string }[] = [
   {
@@ -19,7 +19,28 @@ export const STRATEGIES: { id: StrategyId; label: string; description: string }[
     description:
       'Achète quand la moyenne mobile exponentielle 20 jours passe au-dessus de celle de 50 jours, et revend quand elle repasse en dessous.',
   },
+  {
+    id: 'macd_cross',
+    label: 'Croisement MACD (MACD / ligne de signal)',
+    description:
+      'Achète quand le MACD passe au-dessus de sa ligne de signal, et revend quand il repasse en dessous.',
+  },
+  {
+    id: 'score',
+    label: 'Score des Signaux (haussier / baissier)',
+    description:
+      'Achète quand le score de l’onglet Signaux devient haussier (+1 ou plus) et revend quand il devient baissier (−1 ou moins). La variation sur 24 h y est remplacée par la variation depuis la veille.',
+  },
+  {
+    id: 'dca',
+    label: 'Achat régulier (chaque semaine)',
+    description:
+      'Découpe le capital en achats égaux, un tous les 7 jours à partir de la date de début, et ne vend jamais.',
+  },
 ]
+
+/** Intervalle entre deux achats de la stratégie « achat régulier », en jours. */
+export const DCA_EVERY_DAYS = 7
 
 /** Frais appliqués à chaque achat et chaque vente : ceux du portefeuille simulé (0,5 %). */
 export const BACKTEST_FEE_RATE = 0.005
@@ -101,9 +122,31 @@ export function runBacktest(input: BacktestInput): BacktestOutcome {
   const rsi = strategy === 'rsi' ? rsiSeries(closes) : []
   const fast = strategy === 'golden_cross' ? ema(closes, 20) : []
   const slow = strategy === 'golden_cross' ? ema(closes, 50) : []
+  const m = strategy === 'macd_cross' ? macdSeries(closes) : { line: [], signal: [] }
+  const score = strategy === 'score' ? scoreSeries(closes) : []
+  const span = points.length - startIdx
+  const dcaBuys = Math.ceil(span / DCA_EVERY_DAYS)
 
   // Décision du jour i : 'buy', 'sell' ou rien
   const signal = (i: number, inPosition: boolean): 'buy' | 'sell' | null => {
+    if (strategy === 'dca') return (i - startIdx) % DCA_EVERY_DAYS === 0 ? 'buy' : null
+    if (strategy === 'score') {
+      const sc = score[i]
+      if (sc === null) return null
+      if (!inPosition && sc >= 1) return 'buy'
+      if (inPosition && sc <= -1) return 'sell'
+      return null
+    }
+    if (strategy === 'macd_cross') {
+      const l = m.line[i]
+      const sg = m.signal[i]
+      const pl = m.line[i - 1]
+      const ps = m.signal[i - 1]
+      if (i === 0 || l === null || sg === null || pl == null || ps == null) return null
+      if (!inPosition && pl <= ps && l > sg) return 'buy'
+      if (inPosition && pl >= ps && l < sg) return 'sell'
+      return null
+    }
     if (strategy === 'rsi') {
       const r = rsi[i]
       if (r === null) return null
@@ -124,7 +167,15 @@ export function runBacktest(input: BacktestInput): BacktestOutcome {
   const readyIdx = (() => {
     for (let i = startIdx; i < points.length; i++) {
       const ready =
-        strategy === 'rsi' ? rsi[i] !== null : fast[i] !== null && slow[i] !== null && i > 0
+        strategy === 'dca'
+          ? true
+          : strategy === 'score'
+            ? score[i] !== null
+            : strategy === 'macd_cross'
+              ? i > 0 && m.signal[i] !== null && m.signal[i - 1] !== null
+              : strategy === 'rsi'
+                ? rsi[i] !== null
+                : fast[i] !== null && slow[i] !== null && i > 0
       if (ready) return i
     }
     return -1
@@ -146,19 +197,23 @@ export function runBacktest(input: BacktestInput): BacktestOutcome {
 
   for (let i = startIdx; i < points.length; i++) {
     const price = closes[i]
-    const action = signal(i, quantity > 0)
+    // L'achat régulier achète même s'il détient déjà : seul le capital restant compte
+    const action = signal(i, strategy === 'dca' ? false : quantity > 0)
     if (action === 'buy') {
-      const fee = cash * BACKTEST_FEE_RATE
-      cashBeforeBuy = cash
-      quantity = (cash - fee) / price
-      cash = 0
+      // Achat régulier : une part égale du capital (la dernière part prend le reste exact)
+      const spend = strategy === 'dca' ? Math.min(cash, capitalEur / dcaBuys) : cash
+      const fee = spend * BACKTEST_FEE_RATE
+      cashBeforeBuy = spend
+      const bought = (spend - fee) / price
+      quantity += bought
+      cash = Math.max(0, cash - spend)
       trades.push({
         day: points[i].day,
         type: 'buy',
         priceEur: price,
-        quantity,
+        quantity: bought,
         feeEur: fee,
-        valueEur: quantity * price,
+        valueEur: cash + quantity * price,
       })
     } else if (action === 'sell') {
       const gross = quantity * price
@@ -205,4 +260,31 @@ export function runBacktest(input: BacktestInput): BacktestOutcome {
       readyDay: readyIdx === -1 ? null : points[readyIdx].day,
     },
   }
+}
+
+export type ComparisonRow = { strategy: StrategyId; outcome: BacktestOutcome }
+
+/** Rejoue toutes les stratégies sur la même crypto, la même période et le même capital. */
+export function compareStrategies(input: Omit<BacktestInput, 'strategy'>): ComparisonRow[] {
+  return STRATEGIES.map((s) => ({
+    strategy: s.id,
+    outcome: runBacktest({ ...input, strategy: s.id }),
+  }))
+}
+
+/** Écart de rendement avec « acheter et garder », en points de pourcentage, avec ▲ / ▼. */
+export function verdictText(returnPct: number, holdPct: number): string {
+  const diff = roundDiff(returnPct, holdPct)
+  if (diff === 0) return '─ Autant qu’acheter et garder'
+  const n = Math.abs(diff).toLocaleString('fr-FR', { maximumFractionDigits: 1 })
+  const unit = Math.abs(diff) < 2 ? 'point' : 'points'
+  return diff > 0
+    ? `▲ ${n} ${unit} de plus qu’acheter et garder`
+    : `▼ ${n} ${unit} de moins qu’acheter et garder`
+}
+
+/** Écart en points arrondi au dixième, de la même façon pour un écart positif ou négatif. */
+export function roundDiff(returnPct: number, holdPct: number): number {
+  const d = returnPct - holdPct
+  return (Math.sign(d) * Math.round(Math.abs(d) * 10)) / 10
 }
