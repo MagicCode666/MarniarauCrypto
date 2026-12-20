@@ -8,10 +8,15 @@ import { useHistory } from '../hooks/useHistory'
 import type { MarketState } from '../hooks/useMarket'
 import {
   BACKTEST_FEE_RATE,
+  compareStrategies,
+  diffShort,
+  roundDiff,
+  verdictText,
   ERROR_TEXTS,
   runBacktest,
   STRATEGIES,
   type BacktestOutcome,
+  type ComparisonRow,
   type StrategyId,
 } from '../lib/backtest'
 import { formatEur, formatSignedEur } from '../lib/format'
@@ -42,6 +47,34 @@ function Metric({ label, children }: { label: string; children: React.ReactNode 
   )
 }
 
+const fr2 = (v: number) =>
+  v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+function Verdict({
+  returnPct,
+  holdPct,
+  short = false,
+}: {
+  returnPct: number
+  holdPct: number
+  short?: boolean
+}) {
+  const diff = roundDiff(returnPct, holdPct)
+  const color = diff > 0 ? 'text-up' : diff < 0 ? 'text-down' : 'text-muted'
+  return short ? (
+    <span
+      className={`${color} whitespace-nowrap font-medium`}
+      title={verdictText(returnPct, holdPct)}
+    >
+      {diffShort(returnPct, holdPct)}
+    </span>
+  ) : (
+    <span className={`${color} font-medium`}>{verdictText(returnPct, holdPct)}</span>
+  )
+}
+
+type Comparison = { coinName: string; startDay: string; endDay: string; rows: ComparisonRow[] }
+
 type Run = { coinName: string; strategy: StrategyId; startDay: string; outcome: BacktestOutcome }
 
 /** Écran « Backtest » : rejoue une stratégie sur les prix passés, sans argent réel. */
@@ -56,6 +89,7 @@ export function BacktestPage() {
   const [endChoice, setEndChoice] = useState<string | null>(null)
   const [capital, setCapital] = useState('1000')
   const [run, setRun] = useState<Run | null>(null)
+  const [comparison, setComparison] = useState<Comparison | null>(null)
 
   const coinId = coinChoice ?? coins[0]?.coinId ?? null
   const history = useHistory(coinId, BACKTEST_DAYS)
@@ -75,6 +109,7 @@ export function BacktestPage() {
     e.preventDefault()
     const coin = coins.find((c) => c.coinId === coinId)
     if (!coin) return
+    setComparison(null)
     setRun({
       coinName: coin.name,
       strategy,
@@ -83,6 +118,24 @@ export function BacktestPage() {
         startDay > endDay
           ? { status: 'error', error: 'too-short' }
           : runBacktest({ points, strategy, startDay, endDay, capitalEur: Number(capital) }),
+    })
+  }
+
+  const onCompare = () => {
+    const coin = coins.find((c) => c.coinId === coinId)
+    if (!coin) return
+    setRun(null)
+    setComparison({
+      coinName: coin.name,
+      startDay,
+      endDay,
+      rows:
+        startDay > endDay
+          ? STRATEGIES.map((st) => ({
+              strategy: st.id,
+              outcome: { status: 'error', error: 'too-short' },
+            }))
+          : compareStrategies({ points, startDay, endDay, capitalEur: Number(capital) }),
     })
   }
 
@@ -178,13 +231,23 @@ export function BacktestPage() {
           {firstDay && lastDay ? ` (du ${frDay(firstDay)} au ${frDay(lastDay)})` : ''}.
         </p>
 
-        <button
-          type="submit"
-          disabled={history.status !== 'ready' || points.length === 0}
-          className="self-start rounded bg-accent px-4 py-2 text-sm font-semibold text-bg disabled:opacity-50"
-        >
-          {history.status === 'loading' ? 'Chargement des prix…' : 'Lancer le backtest'}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="submit"
+            disabled={history.status !== 'ready' || points.length === 0}
+            className="rounded bg-accent px-4 py-2 text-sm font-semibold text-bg disabled:opacity-50"
+          >
+            {history.status === 'loading' ? 'Chargement des prix…' : 'Lancer le backtest'}
+          </button>
+          <button
+            type="button"
+            onClick={onCompare}
+            disabled={history.status !== 'ready' || points.length === 0}
+            className="rounded border border-line px-4 py-2 text-sm disabled:opacity-50"
+          >
+            Comparer toutes les stratégies
+          </button>
+        </div>
         {history.status === 'error' && (
           <p role="alert" className="text-sm text-down">
             Historique indisponible pour le moment. Réessaie dans un instant.
@@ -203,6 +266,10 @@ export function BacktestPage() {
           <h2 className="text-lg font-semibold">
             {run.coinName} · {STRATEGIES.find((s) => s.id === run.strategy)?.label}
           </h2>
+
+          <p className="text-sm">
+            <Verdict returnPct={ok.returnPct} holdPct={ok.holdReturnPct} /> sur cette période.
+          </p>
 
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Metric label="Rendement de la stratégie">
@@ -321,6 +388,99 @@ export function BacktestPage() {
           )}
         </section>
       )}
+
+      {comparison && <ComparisonTable comparison={comparison} />}
     </main>
+  )
+}
+
+/** Toutes les stratégies sur la même crypto et la même période, face à « acheter et garder ». */
+function ComparisonTable({ comparison }: { comparison: Comparison }) {
+  const hold = comparison.rows.find((r) => r.outcome.status === 'ok')
+  const holdPct = hold?.outcome.status === 'ok' ? hold.outcome.result.holdReturnPct : null
+  const error = comparison.rows.find((r) => r.outcome.status === 'error')
+  if (holdPct === null) {
+    return (
+      <p role="alert" className="rounded-lg border border-line bg-surface p-4 text-sm text-down">
+        {error?.outcome.status === 'error' ? ERROR_TEXTS[error.outcome.error] : ''}
+      </p>
+    )
+  }
+  return (
+    <section aria-label="Comparaison des stratégies" className="flex flex-col gap-3">
+      <h2 className="text-lg font-semibold">
+        {comparison.coinName} · toutes les stratégies du {frDay(comparison.startDay)} au{' '}
+        {frDay(comparison.endDay)}
+      </h2>
+      <p className="text-sm">
+        Acheter et garder : <Change pct={holdPct} />
+      </p>
+      <div className="relative overflow-x-auto rounded-lg border border-line">
+        <table className="w-full border-collapse text-sm">
+          <thead className="bg-surface">
+            <tr className="text-xs uppercase tracking-wide text-muted">
+              <th scope="col" className="px-3 py-2 text-left font-medium">
+                Stratégie
+              </th>
+              <th scope="col" className="px-3 py-2 text-right font-medium">
+                Rendement
+              </th>
+              <th scope="col" className="px-3 py-2 text-right font-medium">
+                Face à « garder »
+              </th>
+              <th scope="col" className="px-3 py-2 text-right font-medium">
+                Baisse max.
+              </th>
+              <th scope="col" className="px-3 py-2 text-right font-medium">
+                Opérations
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {comparison.rows.map(({ strategy, outcome }) => {
+              const info = STRATEGIES.find((st) => st.id === strategy)
+              if (outcome.status !== 'ok')
+                return (
+                  <tr key={strategy} className="border-t border-line">
+                    <th scope="row" className="px-3 py-2 text-left font-medium" title={info?.label}>
+                      {info?.short}
+                    </th>
+                    <td colSpan={4} className="px-3 py-2 text-muted">
+                      {ERROR_TEXTS[outcome.error]}
+                    </td>
+                  </tr>
+                )
+              const r = outcome.result
+              return (
+                <tr key={strategy} className="border-t border-line">
+                  <th scope="row" className="px-3 py-2 text-left font-medium" title={info?.label}>
+                    {info?.short}
+                  </th>
+                  <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
+                    <Change pct={r.returnPct} />
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2 text-right">
+                    {r.trades.length === 0 && r.readyDay !== null ? (
+                      <span className="text-muted">Aucun signal</span>
+                    ) : (
+                      <Verdict returnPct={r.returnPct} holdPct={r.holdReturnPct} short />
+                    )}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
+                    {fr2(r.maxDrawdownPct)} %
+                  </td>
+                  <td className="px-3 py-2 text-right tabular-nums">{r.trades.length}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-muted">
+        Mêmes frais ({(BACKTEST_FEE_RATE * 100).toLocaleString('fr-FR')} %) et même capital pour
+        toutes. Une stratégie qui gagne sur une période peut perdre sur une autre : essaie plusieurs
+        périodes et plusieurs cryptos avant d’en tirer une conclusion.
+      </p>
+    </section>
   )
 }

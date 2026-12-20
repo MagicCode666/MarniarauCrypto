@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { BACKTEST_FEE_RATE, runBacktest, type BacktestInput } from './backtest'
-import { rsi, rsiSeries } from './indicators'
+import {
+  BACKTEST_FEE_RATE,
+  compareStrategies,
+  runBacktest,
+  diffShort,
+  verdictText,
+  type BacktestInput,
+} from './backtest'
+import { analyze, macd, rsi, rsiSeries } from './indicators'
 import type { HistoryPoint } from './market'
 
 const F = BACKTEST_FEE_RATE
@@ -240,5 +247,119 @@ describe('runBacktest · erreurs', () => {
         capitalEur: 1000,
       }),
     ).toEqual({ status: 'error', error: 'too-short' })
+  })
+})
+
+describe('runBacktest · nouvelles stratégies', () => {
+  // Série assez longue et irrégulière pour croiser plusieurs fois
+  const closes = Array.from(
+    { length: 200 },
+    (_, i) => 100 + 25 * Math.sin(i / 9) + 8 * Math.sin(i / 2.7) + i * 0.1,
+  )
+  const points = days(closes)
+  const start = points[60].day
+
+  it('croisement MACD : achète et vend exactement aux croisements calculés jour par jour', () => {
+    const r = run({ points, strategy: 'macd_cross', startDay: start })
+    // Oracle indépendant : MACD et ligne de signal recalculés sur l'historique de chaque jour
+    const expected: { day: string; type: 'buy' | 'sell' }[] = []
+    let inPos = false
+    for (let i = 60; i < closes.length; i++) {
+      const now = macd(closes.slice(0, i + 1))
+      const before = macd(closes.slice(0, i))
+      if (!now || !before || now.signalLine === null || before.signalLine === null) continue
+      if (!inPos && before.macd <= before.signalLine && now.macd > now.signalLine) {
+        expected.push({ day: points[i].day, type: 'buy' })
+        inPos = true
+      } else if (inPos && before.macd >= before.signalLine && now.macd < now.signalLine) {
+        expected.push({ day: points[i].day, type: 'sell' })
+        inPos = false
+      }
+    }
+    expect(expected.length).toBeGreaterThan(3)
+    expect(r.trades.map((t) => ({ day: t.day, type: t.type }))).toEqual(expected)
+  })
+
+  it('score des Signaux : achète à +1 ou plus, vend à −1 ou moins (score de chaque jour)', () => {
+    const r = run({ points, strategy: 'score', startDay: start })
+    const expected: { day: string; type: 'buy' | 'sell' }[] = []
+    let inPos = false
+    for (let i = 60; i < closes.length; i++) {
+      const change = ((closes[i] - closes[i - 1]) / closes[i - 1]) * 100
+      const a = analyze(closes.slice(0, i + 1), change)
+      if (a.status !== 'ok') continue
+      if (!inPos && a.score >= 1) {
+        expected.push({ day: points[i].day, type: 'buy' })
+        inPos = true
+      } else if (inPos && a.score <= -1) {
+        expected.push({ day: points[i].day, type: 'sell' })
+        inPos = false
+      }
+    }
+    expect(expected.length).toBeGreaterThan(3)
+    expect(r.trades.map((t) => ({ day: t.day, type: t.type }))).toEqual(expected)
+  })
+
+  it('achat régulier : une part égale tous les 7 jours, tout le capital investi, aucune vente', () => {
+    const p = days([10, 11, 12, 13, 14, 15, 16, 20, 21, 22, 23, 24, 25, 26, 8])
+    const r = run({ points: p, strategy: 'dca' })
+    // 15 jours → achats aux jours 0, 7 et 14
+    expect(r.trades.map((t) => t.day)).toEqual([p[0].day, p[7].day, p[14].day])
+    expect(r.trades.every((t) => t.type === 'buy')).toBe(true)
+    expect(r.sells).toBe(0)
+    const part = 1000 / 3
+    const qty = (part * (1 - F)) / 10 + (part * (1 - F)) / 20 + (part * (1 - F)) / 8
+    expect(r.trades.reduce((s, t) => s + t.feeEur, 0)).toBeCloseTo(1000 * F, 9)
+    expect(r.finalValueEur).toBeCloseTo(qty * 8, 9)
+    expect(r.openPosition).toBe(true)
+    // Entre deux achats, la part non investie reste comptée dans la valeur
+    expect(r.curve[1].strategyEur).toBeCloseTo(((part * (1 - F)) / 10) * 11 + 2 * part, 9)
+    expect(r.readyDay).toBe(p[0].day)
+    // Valeur après chaque achat : crypto détenue + part pas encore investie
+    expect(r.trades[0].valueEur).toBeCloseTo(part * (1 - F) + 2 * part, 9)
+  })
+
+  it('comparaison : rejoue les 5 stratégies avec les mêmes réglages', () => {
+    const rows = compareStrategies({
+      points,
+      startDay: start,
+      endDay: points[points.length - 1].day,
+      capitalEur: 1000,
+    })
+    expect(rows.map((r) => r.strategy)).toEqual([
+      'rsi',
+      'golden_cross',
+      'macd_cross',
+      'score',
+      'dca',
+    ])
+    for (const row of rows) {
+      const alone = runBacktest({
+        points,
+        strategy: row.strategy,
+        startDay: start,
+        endDay: points[points.length - 1].day,
+        capitalEur: 1000,
+      })
+      expect(row.outcome).toEqual(alone)
+    }
+  })
+})
+
+describe('verdictText', () => {
+  it('donne l’écart avec « acheter et garder » en points, avec ▲ ou ▼', () => {
+    expect(verdictText(10, 2)).toBe('▲ 8 points de plus qu’acheter et garder')
+    expect(verdictText(-5.25, 7)).toBe('▼ 12,3 points de moins qu’acheter et garder')
+    expect(verdictText(1, 2)).toBe('▼ 1 point de moins qu’acheter et garder')
+    expect(verdictText(2.04, 2)).toBe('─ Autant qu’acheter et garder')
+  })
+})
+
+describe('diffShort', () => {
+  it('écrit l’écart en points de façon compacte', () => {
+    expect(diffShort(10, 2)).toBe('▲ +8 pts')
+    expect(diffShort(-5.25, 7)).toBe('▼ −12,3 pts')
+    expect(diffShort(3, 2)).toBe('▲ +1 pt')
+    expect(diffShort(2.04, 2)).toBe('─ 0 pt')
   })
 })

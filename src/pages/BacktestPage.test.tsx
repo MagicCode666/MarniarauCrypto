@@ -8,6 +8,7 @@ vi.mock('../lib/supabase', () => ({ supabase: {} }))
 const historyMock = vi.fn<() => HistoryState>()
 vi.mock('../hooks/useHistory', () => ({ useHistory: () => historyMock() }))
 
+import { runBacktest, verdictText } from '../lib/backtest'
 import { BacktestPage } from './BacktestPage'
 
 const coin: CoinView = {
@@ -112,5 +113,47 @@ describe('BacktestPage', () => {
     fireEvent.change(screen.getByLabelText('Date de début'), { target: { value: '2026-02-01' } })
     fireEvent.click(screen.getByRole('button', { name: 'Lancer le backtest' }))
     expect(screen.getByRole('alert').textContent).toContain('trop courte')
+  })
+
+  it('dit en une phrase si la stratégie fait mieux ou moins bien qu’acheter et garder', () => {
+    historyMock.mockReturnValue({ status: 'ready', points: points(closes) })
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Lancer le backtest' }))
+    const p = points(closes)
+    const out = runBacktest({
+      points: p,
+      strategy: 'rsi',
+      startDay: p[0].day,
+      endDay: p[p.length - 1].day,
+      capitalEur: 1000,
+    })
+    if (out.status !== 'ok') throw new Error('backtest attendu')
+    const expected = verdictText(out.result.returnPct, out.result.holdReturnPct)
+    const result = screen.getByRole('region', { name: 'Résultat du backtest' })
+    expect(within(result).getByText(expected)).toBeTruthy()
+  })
+
+  it('compare toutes les stratégies dans un tableau, puis revient à un seul résultat', () => {
+    historyMock.mockReturnValue({ status: 'ready', points: points(closes) })
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Comparer toutes les stratégies' }))
+    const section = screen.getByRole('region', { name: 'Comparaison des stratégies' })
+    const rows = within(section).getAllByRole('row').slice(1)
+    expect(rows.map((r) => within(r).getByRole('rowheader').textContent)).toEqual([
+      'RSI',
+      'Golden Cross',
+      'Croisement MACD',
+      'Score des Signaux',
+      'Achat régulier',
+    ])
+    expect(section.textContent).toContain('Acheter et garder')
+    // Le RSI a acheté puis vendu : 2 opérations
+    expect(within(rows[0]).getAllByRole('cell')[3].textContent).toBe('2')
+    // 45 jours d'achat régulier → 7 achats
+    expect(within(rows[4]).getAllByRole('cell')[3].textContent).toBe('7')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lancer le backtest' }))
+    expect(screen.queryByRole('region', { name: 'Comparaison des stratégies' })).toBeNull()
+    expect(screen.getByRole('region', { name: 'Résultat du backtest' })).toBeTruthy()
   })
 })

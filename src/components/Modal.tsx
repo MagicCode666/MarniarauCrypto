@@ -22,14 +22,14 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-30 flex items-center justify-center bg-black/60 p-4"
+      className="fixed inset-0 z-30 flex items-center justify-center bg-black/60 p-2 sm:p-4"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="max-h-full w-full max-w-2xl overflow-y-auto rounded-lg border border-line bg-surface p-5"
+        className="max-h-full w-full max-w-2xl overflow-y-auto rounded-lg border border-line bg-surface p-4 sm:p-5"
         onClick={(e) => e.stopPropagation()}
       >
         <header className="flex items-start justify-between gap-4">

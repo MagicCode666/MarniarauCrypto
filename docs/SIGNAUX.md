@@ -38,6 +38,21 @@ donc évoluer au fil de la journée.
 
 La modale d'un signal détaille chaque ligne du score avec les valeurs réelles.
 
+## Ce signal par le passé
+
+La modale d'un signal montre ce qu'a fait le prix après chaque niveau, sur les 365 derniers jours
+(`src/lib/signalHistory.ts`) :
+
+- le score est recalculé jour par jour (`scoreSeries`), avec la variation depuis la clôture de la
+  veille à la place de la variation sur 24 h (l'historique ne contient que des clôtures) ;
+- pour chaque niveau : nombre de jours, variation moyenne du prix 7 et 30 jours plus tard, part des
+  cas en hausse (un prix inchangé ne compte pas comme une hausse) ;
+- une ligne de référence « Tous les jours » : un niveau qui ne fait pas mieux n'apporte rien ;
+- « peu de cas » sous 10 jours ; graphique du prix avec ▲ / ▼ aux entrées en zone haussière ou
+  baissière (un passage de ▲ à ▲▲ n'est pas une nouvelle entrée).
+
+Limites affichées : des jours consécutifs ne sont pas des essais indépendants, un an reste court.
+
 ## Vérification
 
 Les tests comparent le RSI et le MACD à **pandas**, une implémentation indépendante, sur une série

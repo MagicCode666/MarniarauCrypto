@@ -220,3 +220,47 @@ export function analyze(closes: number[], change24hPct: number | null): Analysis
     contributions,
   }
 }
+
+/**
+ * MACD 12 / 26 et sa ligne de signal (EMA 9) pour chaque jour : la case i vaut ce que `macd`
+ * donnerait sur `closes.slice(0, i + 1)`. Null tant que les moyennes ne sont pas calculables.
+ */
+export function macdSeries(closes: number[]): {
+  line: (number | null)[]
+  signal: (number | null)[]
+} {
+  const fast = ema(closes, MACD_FAST)
+  const slow = ema(closes, MACD_SLOW)
+  const line = closes.map((_, i) => {
+    const f = fast[i]
+    const s = slow[i]
+    return f !== null && s !== null ? f - s : null
+  })
+  const first = line.findIndex((v) => v !== null)
+  const signal: (number | null)[] = closes.map(() => null)
+  if (first !== -1) {
+    const compact = ema(line.slice(first) as number[], MACD_SIGNAL)
+    compact.forEach((v, k) => (signal[first + k] = v))
+  }
+  return { line, signal }
+}
+
+/**
+ * Score composite de chaque jour, avec les règles de `analyze`. Seule différence : la variation
+ * sur 24 h est remplacée par la variation depuis la clôture de la veille (l'historique ne contient
+ * que des clôtures quotidiennes). Null tant que le MACD n'est pas calculable.
+ */
+export function scoreSeries(closes: number[]): (number | null)[] {
+  const r = rsiSeries(closes)
+  const { line } = macdSeries(closes)
+  return closes.map((c, i) => {
+    const m = line[i]
+    if (m === null) return null
+    const prev = closes[i - 1]
+    const change = i > 0 && prev > 0 ? ((c - prev) / prev) * 100 : null
+    const ri = r[i]
+    return (
+      (ri === null ? 0 : rsiPoints(ri).points) + macdPoints(m).points + changePoints(change).points
+    )
+  })
+}
