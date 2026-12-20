@@ -9,14 +9,22 @@ CoinGecko depuis le navigateur, aucune table ni migration nouvelle.
 
 ## Stratégies
 
-| Stratégie    | Achat                                   | Vente                                     |
-| ------------ | --------------------------------------- | ----------------------------------------- |
-| RSI          | RSI < 30 (survendu), si pas de position | RSI > 70 (suracheté), si position ouverte |
-| Golden Cross | EMA 20 passe au-dessus de l'EMA 50      | EMA 20 repasse sous l'EMA 50              |
+| Stratégie         | Achat                                      | Vente                                     |
+| ----------------- | ------------------------------------------ | ----------------------------------------- |
+| RSI               | RSI < 30 (survendu), si pas de position    | RSI > 70 (suracheté), si position ouverte |
+| Golden Cross      | EMA 20 passe au-dessus de l'EMA 50         | EMA 20 repasse sous l'EMA 50              |
+| Croisement MACD   | MACD passe au-dessus de sa ligne de signal | MACD repasse sous sa ligne de signal      |
+| Score des Signaux | score de l'onglet Signaux ≥ +1             | score ≤ −1                                |
+| Achat régulier    | une part égale du capital tous les 7 jours | jamais                                    |
 
 Le RSI est celui de l'écran Signaux (Wilder, 14 jours, `rsiSeries` = `rsi` jour par jour). Les EMA sont
 les moyennes standard (initialisées par la moyenne simple, voir `docs/SIGNAUX.md`). Le prototype
 initialisait l'EMA avec le premier prix : l'écart est faible mais réel.
+
+Le score des Signaux est recalculé chaque jour (`scoreSeries`), avec la variation depuis la clôture
+de la veille à la place de la variation sur 24 h. L'achat régulier découpe le capital en autant de
+parts que de jours d'achat dans la période (jour de début, puis tous les 7 jours) ; la part pas encore
+investie reste comptée dans la valeur du portefeuille.
 
 ## Règles de la simulation
 
@@ -46,3 +54,8 @@ Onglet « Backtest » : crypto, stratégie, dates (bornées à l'historique disp
 par défaut), capital. Résultat : métriques, courbe (stratégie en trait plein, « acheter et garder »
 en pointillés, achats ▲ et ventes ▼ repérés par leur forme) et tableau des opérations. Rien ne repose
 sur la couleur seule.
+
+Sous les métriques, une phrase donne l'écart avec « acheter et garder » en points (« ▲ 6,5 points de
+plus qu'acheter et garder »). Le bouton « Comparer toutes les stratégies » rejoue les 5 stratégies
+sur la même crypto, la même période et le même capital (`compareStrategies`) et les présente dans un
+tableau : rendement, écart avec « garder », baisse maximale, nombre d'opérations.
