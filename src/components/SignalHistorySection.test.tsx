@@ -27,12 +27,12 @@ describe('SignalHistorySection', () => {
     const section = screen.getByRole('region', { name: 'Ce signal par le passé' })
     const rows = within(section).getAllByRole('row').slice(1)
     expect(rows.map((r) => within(r).getByRole('rowheader').textContent)).toEqual([
-      '▲▲ Fort signal haussier',
-      '▲ Signal haussier(actuel)',
-      '─ Neutre',
-      '▼ Signal baissier',
-      '▼▼ Fort signal baissier',
-      'Tous les jours (référence)',
+      '▲▲\u00a0Fort haussier',
+      '▲\u00a0Haussieractuel',
+      '─\u00a0Neutre',
+      '▼\u00a0Baissier',
+      '▼▼\u00a0Fort baissier',
+      'Tous les jours',
     ])
     expect(
       within(section)

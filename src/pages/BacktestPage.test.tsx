@@ -140,11 +140,11 @@ describe('BacktestPage', () => {
     const section = screen.getByRole('region', { name: 'Comparaison des stratégies' })
     const rows = within(section).getAllByRole('row').slice(1)
     expect(rows.map((r) => within(r).getByRole('rowheader').textContent)).toEqual([
-      'RSI (achat < 30, vente > 70)',
-      'Golden Cross (EMA 20 / EMA 50)',
-      'Croisement MACD (MACD / ligne de signal)',
-      'Score des Signaux (haussier / baissier)',
-      'Achat régulier (chaque semaine)',
+      'RSI',
+      'Golden Cross',
+      'Croisement MACD',
+      'Score des Signaux',
+      'Achat régulier',
     ])
     expect(section.textContent).toContain('Acheter et garder')
     // Le RSI a acheté puis vendu : 2 opérations

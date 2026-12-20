@@ -3,6 +3,7 @@ import {
   BACKTEST_FEE_RATE,
   compareStrategies,
   runBacktest,
+  diffShort,
   verdictText,
   type BacktestInput,
 } from './backtest'
@@ -351,5 +352,14 @@ describe('verdictText', () => {
     expect(verdictText(-5.25, 7)).toBe('▼ 12,3 points de moins qu’acheter et garder')
     expect(verdictText(1, 2)).toBe('▼ 1 point de moins qu’acheter et garder')
     expect(verdictText(2.04, 2)).toBe('─ Autant qu’acheter et garder')
+  })
+})
+
+describe('diffShort', () => {
+  it('écrit l’écart en points de façon compacte', () => {
+    expect(diffShort(10, 2)).toBe('▲ +8 pts')
+    expect(diffShort(-5.25, 7)).toBe('▼ −12,3 pts')
+    expect(diffShort(3, 2)).toBe('▲ +1 pt')
+    expect(diffShort(2.04, 2)).toBe('─ 0 pt')
   })
 })

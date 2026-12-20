@@ -19,6 +19,17 @@ export const SIGNAL_HISTORY_DAYS = 365
 
 const LEVELS: SignalLevel[] = ['strong_buy', 'buy', 'neutral', 'sell', 'strong_sell']
 
+/** Libellés courts du tableau (le libellé complet est en info-bulle) ; le symbole reste collé au mot. */
+const SHORT: Record<SignalLevel, string> = {
+  strong_buy: '▲▲\u00a0Fort haussier',
+  buy: '▲\u00a0Haussier',
+  neutral: '─\u00a0Neutre',
+  sell: '▼\u00a0Baissier',
+  strong_sell: '▼▼\u00a0Fort baissier',
+}
+
+const CELL = 'px-1.5 py-2 sm:px-3'
+
 const W = 560
 const H = 180
 const PAD = 10
@@ -27,18 +38,28 @@ function pct(v: number): string {
   return `${Math.round(v).toLocaleString('fr-FR')} %`
 }
 
-function Row({ label, stats, current }: { label: string; stats: LevelStats; current?: boolean }) {
+function Row({
+  label,
+  title,
+  stats,
+  current,
+}: {
+  label: string
+  title?: string
+  stats: LevelStats
+  current?: boolean
+}) {
   return (
     <tr className={`border-t border-line ${current ? 'bg-accent/10 font-semibold' : ''}`}>
-      <th scope="row" className="whitespace-nowrap px-3 py-2 text-left font-medium">
+      <th scope="row" className={`${CELL} text-left font-medium`} title={title}>
         {label}
-        {current && <span className="ml-1 text-xs font-normal text-accent">(actuel)</span>}
+        {current && <span className="block text-xs font-normal text-accent">actuel</span>}
       </th>
-      <td className="px-3 py-2 text-right tabular-nums">{stats.days}</td>
+      <td className={`${CELL} text-right tabular-nums`}>{stats.days}</td>
       {HORIZONS.map((h) => {
         const s = stats.horizons[h]
         return (
-          <td key={h} className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
+          <td key={h} className={`${CELL} text-right tabular-nums`}>
             {s.count === 0 || s.meanPct === null || s.upPct === null ? (
               <span className="text-muted">—</span>
             ) : (
@@ -155,21 +176,21 @@ export function SignalHistorySection({
         <>
           <p className="text-sm text-muted">
             Pour chaque niveau : le nombre de jours où il était affiché, puis la variation moyenne
-            du prix 7 et 30 jours plus tard. Un signal utile fait mieux que la ligne « Tous les
-            jours ».
+            du prix 7 et 30 jours plus tard. Un signal utile fait mieux que la ligne de référence «
+            Tous les jours ».
           </p>
           <div className="relative overflow-x-auto rounded-lg border border-line">
-            <table className="w-full border-collapse text-sm">
+            <table className="w-full border-collapse text-xs sm:text-sm">
               <thead className="bg-surface">
-                <tr className="text-xs uppercase tracking-wide text-muted">
-                  <th scope="col" className="px-3 py-2 text-left font-medium">
+                <tr className="text-xs uppercase text-muted">
+                  <th scope="col" className={`${CELL} text-left font-medium`}>
                     Niveau
                   </th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium">
+                  <th scope="col" className={`${CELL} text-right font-medium`}>
                     Jours
                   </th>
                   {HORIZONS.map((h) => (
-                    <th key={h} scope="col" className="px-3 py-2 text-right font-medium">
+                    <th key={h} scope="col" className={`${CELL} text-right font-medium`}>
                       À {h} jours
                     </th>
                   ))}
@@ -179,12 +200,17 @@ export function SignalHistorySection({
                 {LEVELS.map((l) => (
                   <Row
                     key={l}
-                    label={SIGNAL_LABELS[l]}
+                    label={SHORT[l]}
+                    title={SIGNAL_LABELS[l]}
                     stats={history.byLevel[l]}
                     current={l === current}
                   />
                 ))}
-                <Row label="Tous les jours (référence)" stats={history.all} />
+                <Row
+                  label="Tous les jours"
+                  title="Référence : tous les jours, quel que soit le signal"
+                  stats={history.all}
+                />
               </tbody>
             </table>
           </div>

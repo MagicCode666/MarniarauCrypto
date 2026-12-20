@@ -9,6 +9,7 @@ import type { MarketState } from '../hooks/useMarket'
 import {
   BACKTEST_FEE_RATE,
   compareStrategies,
+  diffShort,
   roundDiff,
   verdictText,
   ERROR_TEXTS,
@@ -49,10 +50,27 @@ function Metric({ label, children }: { label: string; children: React.ReactNode 
 const fr2 = (v: number) =>
   v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-function Verdict({ returnPct, holdPct }: { returnPct: number; holdPct: number }) {
+function Verdict({
+  returnPct,
+  holdPct,
+  short = false,
+}: {
+  returnPct: number
+  holdPct: number
+  short?: boolean
+}) {
   const diff = roundDiff(returnPct, holdPct)
   const color = diff > 0 ? 'text-up' : diff < 0 ? 'text-down' : 'text-muted'
-  return <span className={`${color} font-medium`}>{verdictText(returnPct, holdPct)}</span>
+  return short ? (
+    <span
+      className={`${color} whitespace-nowrap font-medium`}
+      title={verdictText(returnPct, holdPct)}
+    >
+      {diffShort(returnPct, holdPct)}
+    </span>
+  ) : (
+    <span className={`${color} font-medium`}>{verdictText(returnPct, holdPct)}</span>
+  )
 }
 
 type Comparison = { coinName: string; startDay: string; endDay: string; rows: ComparisonRow[] }
@@ -407,7 +425,7 @@ function ComparisonTable({ comparison }: { comparison: Comparison }) {
               <th scope="col" className="px-3 py-2 text-right font-medium">
                 Rendement
               </th>
-              <th scope="col" className="px-3 py-2 text-left font-medium">
+              <th scope="col" className="px-3 py-2 text-right font-medium">
                 Face à « garder »
               </th>
               <th scope="col" className="px-3 py-2 text-right font-medium">
@@ -420,12 +438,12 @@ function ComparisonTable({ comparison }: { comparison: Comparison }) {
           </thead>
           <tbody>
             {comparison.rows.map(({ strategy, outcome }) => {
-              const label = STRATEGIES.find((st) => st.id === strategy)?.label
+              const info = STRATEGIES.find((st) => st.id === strategy)
               if (outcome.status !== 'ok')
                 return (
                   <tr key={strategy} className="border-t border-line">
-                    <th scope="row" className="px-3 py-2 text-left font-medium">
-                      {label}
+                    <th scope="row" className="px-3 py-2 text-left font-medium" title={info?.label}>
+                      {info?.short}
                     </th>
                     <td colSpan={4} className="px-3 py-2 text-muted">
                       {ERROR_TEXTS[outcome.error]}
@@ -435,17 +453,17 @@ function ComparisonTable({ comparison }: { comparison: Comparison }) {
               const r = outcome.result
               return (
                 <tr key={strategy} className="border-t border-line">
-                  <th scope="row" className="px-3 py-2 text-left font-medium">
-                    {label}
+                  <th scope="row" className="px-3 py-2 text-left font-medium" title={info?.label}>
+                    {info?.short}
                   </th>
                   <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
                     <Change pct={r.returnPct} />
                   </td>
-                  <td className="px-3 py-2 text-sm">
+                  <td className="whitespace-nowrap px-3 py-2 text-right">
                     {r.trades.length === 0 && r.readyDay !== null ? (
                       <span className="text-muted">Aucun signal</span>
                     ) : (
-                      <Verdict returnPct={r.returnPct} holdPct={r.holdReturnPct} />
+                      <Verdict returnPct={r.returnPct} holdPct={r.holdReturnPct} short />
                     )}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">

@@ -6,33 +6,44 @@ import type { HistoryPoint } from './market'
 
 export type StrategyId = 'rsi' | 'golden_cross' | 'macd_cross' | 'score' | 'dca'
 
-export const STRATEGIES: { id: StrategyId; label: string; description: string }[] = [
+export const STRATEGIES: {
+  id: StrategyId
+  label: string
+  /** Nom court, pour le tableau de comparaison. */
+  short: string
+  description: string
+}[] = [
   {
     id: 'rsi',
+    short: 'RSI',
     label: 'RSI (achat < 30, vente > 70)',
     description:
       'Achète tout le capital quand le RSI passe sous 30 (survendu) et revend tout quand il passe au-dessus de 70 (suracheté).',
   },
   {
     id: 'golden_cross',
+    short: 'Golden Cross',
     label: 'Golden Cross (EMA 20 / EMA 50)',
     description:
       'Achète quand la moyenne mobile exponentielle 20 jours passe au-dessus de celle de 50 jours, et revend quand elle repasse en dessous.',
   },
   {
     id: 'macd_cross',
+    short: 'Croisement MACD',
     label: 'Croisement MACD (MACD / ligne de signal)',
     description:
       'Achète quand le MACD passe au-dessus de sa ligne de signal, et revend quand il repasse en dessous.',
   },
   {
     id: 'score',
+    short: 'Score des Signaux',
     label: 'Score des Signaux (haussier / baissier)',
     description:
       'Achète quand le score de l’onglet Signaux devient haussier (+1 ou plus) et revend quand il devient baissier (−1 ou moins). La variation sur 24 h y est remplacée par la variation depuis la veille.',
   },
   {
     id: 'dca',
+    short: 'Achat régulier',
     label: 'Achat régulier (chaque semaine)',
     description:
       'Découpe le capital en achats égaux, un tous les 7 jours à partir de la date de début, et ne vend jamais.',
@@ -287,4 +298,13 @@ export function verdictText(returnPct: number, holdPct: number): string {
 export function roundDiff(returnPct: number, holdPct: number): number {
   const d = returnPct - holdPct
   return (Math.sign(d) * Math.round(Math.abs(d) * 10)) / 10
+}
+
+/** Écart court avec « acheter et garder », pour un tableau : « ▲ +30,5 pts ». */
+export function diffShort(returnPct: number, holdPct: number): string {
+  const diff = roundDiff(returnPct, holdPct)
+  if (diff === 0) return '─ 0 pt'
+  const n = Math.abs(diff).toLocaleString('fr-FR', { maximumFractionDigits: 1 })
+  const unit = Math.abs(diff) < 2 ? 'pt' : 'pts'
+  return diff > 0 ? `▲ +${n} ${unit}` : `▼ −${n} ${unit}`
 }
