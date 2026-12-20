@@ -314,6 +314,8 @@ describe('runBacktest · nouvelles stratégies', () => {
     // Entre deux achats, la part non investie reste comptée dans la valeur
     expect(r.curve[1].strategyEur).toBeCloseTo(((part * (1 - F)) / 10) * 11 + 2 * part, 9)
     expect(r.readyDay).toBe(p[0].day)
+    // Valeur après chaque achat : crypto détenue + part pas encore investie
+    expect(r.trades[0].valueEur).toBeCloseTo(part * (1 - F) + 2 * part, 9)
   })
 
   it('comparaison : rejoue les 5 stratégies avec les mêmes réglages', () => {

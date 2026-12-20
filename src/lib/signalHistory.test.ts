@@ -100,4 +100,24 @@ describe('signalHistory', () => {
     expect(short.all.horizons[7].meanPct).toBeNull()
     expect(short.changes).toEqual([])
   })
+
+  it('n’annonce pas de passage au premier jour où un niveau existe', () => {
+    const first = h.levels.findIndex((l) => l !== null)
+    expect(h.changes.some((c) => c.index === first)).toBe(false)
+    // Série qui démarre directement en zone haussière : aucun passage le premier jour
+    const up = signalHistory(days(Array.from({ length: 60 }, (_, i) => 10 + i * 0.5)))
+    const f = up.levels.findIndex((l) => l !== null)
+    expect(up.levels[f] === 'buy' || up.levels[f] === 'sell').toBe(true)
+    expect(up.changes.some((c) => c.index === f)).toBe(false)
+  })
+
+  it('un prix inchangé ne compte pas comme une hausse', () => {
+    // Montée puis prix figé : les variations à 7 jours deviennent exactement nulles
+    const flat = [...Array.from({ length: 40 }, (_, i) => 20 + i), ...Array(30).fill(60)]
+    const s = signalHistory(days(flat))
+    const idx = s.levels.flatMap((l, i) => (l !== null && i + 7 < flat.length ? [i] : []))
+    const ups = idx.filter((i) => flat[i + 7] > flat[i]).length
+    expect(idx.some((i) => flat[i + 7] === flat[i])).toBe(true)
+    expect(s.all.horizons[7].upPct).toBeCloseTo((ups / idx.length) * 100, 9)
+  })
 })
