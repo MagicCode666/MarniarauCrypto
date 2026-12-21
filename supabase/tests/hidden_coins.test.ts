@@ -1,6 +1,6 @@
 import type { PGlite } from '@electric-sql/pglite'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { asAnon, asUser, newDb } from './helpers'
+import { applyMigration, asAnon, asUser, newDb } from './helpers'
 
 let db: PGlite
 const a = '00000000-0000-0000-0000-00000000000a'
@@ -53,7 +53,7 @@ describe('hidden_coins', () => {
     )
     await asUser(db, a, `insert into public.hidden_coins (coin_id) values ('tron')`)
     await expect(
-      asUser(db, a, `update public.hidden_coins set coin_id = 'tether' where coin_id = 'tron'`),
+      asUser(db, a, `update public.hidden_coins set coin_id = 'cardano' where coin_id = 'tron'`),
     ).rejects.toThrow(/permission denied/)
   })
 
@@ -62,10 +62,45 @@ describe('hidden_coins', () => {
     expect((await db.query(`select * from public.hidden_coins`)).rows).toHaveLength(0)
   })
 
-  it('range Tether dans les stablecoins', async () => {
-    const r = await db.query<{ categories: string[] }>(
+  it('range Tether dans les stablecoins (avant son retrait du catalogue)', async () => {
+    const before = await newDb('20261201100000_hidden_coins.sql')
+    const r = await before.query<{ categories: string[] }>(
       `select categories from public.coins where coin_id = 'tether'`,
     )
     expect(r.rows[0].categories).toEqual(['Stablecoins'])
-  })
+    await before.close()
+  }, 60_000)
+})
+
+describe('retrait de Tether', () => {
+  it('supprime Tether avec son prix, son historique et les masquages', async () => {
+    const before = await newDb('20261201200000_account_deletion.sql')
+    await before.exec(`
+      insert into auth.users (id, email) values ('${a}', 'a@x.fr');
+      insert into public.prices (coin_id, price_eur, updated_at) values ('tether', 0.93, now());
+      insert into public.price_history (coin_id, day, close_eur) values ('tether', '2026-12-01', 0.93);
+      insert into public.hidden_coins (user_id, coin_id) values ('${a}', 'tether');
+    `)
+    await applyMigration(before, '20261221100000_remove_tether.sql')
+    for (const table of ['coins', 'prices', 'price_history', 'hidden_coins']) {
+      const r = await before.query<{ n: number }>(
+        `select count(*)::int as n from public.${table} where coin_id = 'tether'`,
+      )
+      expect(r.rows[0].n, table).toBe(0)
+    }
+    const left = await before.query<{ coin_id: string }>(
+      `select coin_id from public.coins order by coin_id`,
+    )
+    expect(left.rows.map((r) => r.coin_id)).toEqual([
+      'binancecoin',
+      'bitcoin',
+      'cardano',
+      'dogecoin',
+      'ethereum',
+      'ripple',
+      'solana',
+      'tron',
+    ])
+    await before.close()
+  }, 60_000)
 })

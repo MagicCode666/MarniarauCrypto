@@ -121,3 +121,64 @@ describe('signalHistory', () => {
     expect(s.all.horizons[7].upPct).toBeCloseTo((ups / idx.length) * 100, 9)
   })
 })
+
+describe('signalHistory par tendance de fond', () => {
+  // Longue série : la moyenne 200 jours existe sur ~200 jours, des deux côtés du prix
+  const long = Array.from(
+    { length: 400 },
+    (_, i) => 100 + 30 * Math.sin(i / 30) + 8 * Math.sin(i / 2.7) + 4 * Math.cos(i / 1.3),
+  )
+  const sma = (i: number) =>
+    i < 199 ? null : long.slice(i - 199, i + 1).reduce((a, b) => a + b, 0) / 200
+  const pos = (i: number) => {
+    const s = sma(i)
+    return s === null ? null : long[i] > s ? 'above' : long[i] < s ? 'below' : 'on'
+  }
+  const base = signalHistory(days(long))
+
+  it('garde les mêmes niveaux et passages, et compte les jours de chaque tendance', () => {
+    for (const regime of ['above', 'below'] as const) {
+      const h = signalHistory(days(long), regime)
+      expect(h.levels).toEqual(base.levels)
+      expect(h.changes).toEqual(base.changes)
+      expect(h.trends).toEqual(long.map((_, i) => pos(i)))
+      const n = base.levels.filter((l, i) => l !== null && pos(i) === regime).length
+      expect(n).toBeGreaterThan(20)
+      expect(h.regimeDays[regime]).toBe(n)
+      expect(h.all.days).toBe(n)
+    }
+    expect(base.all.days).toBe(base.levels.filter((l) => l !== null).length)
+    // Les compteurs des boutons ne dépendent pas du filtre choisi
+    expect(signalHistory(days(long), 'above').regimeDays).toEqual(base.regimeDays)
+    expect(signalHistory(days(long), 'below').regimeDays).toEqual(base.regimeDays)
+  })
+
+  it('ne compte que les jours de la tendance choisie, par niveau et à chaque horizon', () => {
+    for (const regime of ['above', 'below'] as const) {
+      const h = signalHistory(days(long), regime)
+      for (const level of ['strong_buy', 'buy', 'neutral', 'sell', 'strong_sell'] as const) {
+        const idx = base.levels.flatMap((l, i) => (l === level && pos(i) === regime ? [i] : []))
+        expect(h.byLevel[level].days).toBe(idx.length)
+        for (const hz of HORIZONS) {
+          const moves = idx
+            .filter((i) => i + hz < long.length)
+            .map((i) => long[i + hz] / long[i] - 1)
+          const st = h.byLevel[level].horizons[hz]
+          expect(st.count).toBe(moves.length)
+          if (moves.length > 0)
+            expect(st.meanPct).toBeCloseTo(
+              (moves.reduce((a, b) => a + b, 0) / moves.length) * 100,
+              9,
+            )
+        }
+      }
+    }
+  })
+
+  it('sans 200 jours d’historique : aucun jour dans une tendance', () => {
+    const h = signalHistory(days(closes.slice(0, 150)), 'above')
+    expect(h.regimeDays).toEqual({ above: 0, below: 0 })
+    expect(h.all.days).toBe(0)
+    expect(h.levels.some((l) => l !== null)).toBe(true)
+  })
+})

@@ -1,7 +1,15 @@
-import { formatSigned } from '../lib/format'
+import { formatEur, formatSigned } from '../lib/format'
 import type { Analysis } from '../lib/indicators'
 import type { CoinView } from '../lib/market'
 import { DISCLAIMER, HELP, rsiZone, SIGNAL_DESCRIPTIONS, SIGNAL_LABELS } from '../lib/signalTexts'
+import {
+  formatGap,
+  SLOPE_DAYS,
+  SLOPE_LABELS,
+  TREND_LABELS,
+  TREND_PERIOD,
+  type Trend,
+} from '../lib/trend'
 import { Modal } from './Modal'
 import { RsiBar } from './RsiBar'
 import { SignalBadge } from './SignalBadge'
@@ -18,14 +26,52 @@ function Help({ topic }: { topic: keyof typeof HELP }) {
   )
 }
 
+/** Tendance de fond : un contexte affiché à côté du score, qui n'en fait pas partie. */
+function TrendSection({ trend }: { trend: Trend | null }) {
+  return (
+    <section aria-label="Tendance de fond" className="flex flex-col gap-1">
+      <h3 className="text-sm font-semibold">Tendance de fond</h3>
+      {trend === null || trend.status === 'insufficient' ? (
+        <p className="text-sm text-muted">
+          {trend === null
+            ? 'Indisponible pour le moment.'
+            : `Pas encore assez d’historique : ${trend.closes} jours sur les ${trend.needed} nécessaires.`}
+        </p>
+      ) : (
+        <>
+          <p
+            className={`text-sm font-medium ${trend.position === 'above' ? 'text-up' : trend.position === 'below' ? 'text-down' : ''}`}
+          >
+            {TREND_LABELS[trend.position]} ({formatGap(trend.gapPct)})
+          </p>
+          <p className="text-sm text-muted">
+            Moyenne {TREND_PERIOD} jours : {formatEur(trend.sma)}
+            {trend.slope !== null && trend.slopePct !== null && (
+              <>
+                , {SLOPE_LABELS[trend.slope]} sur {SLOPE_DAYS} jours ({formatGap(trend.slopePct)})
+              </>
+            )}
+            .
+          </p>
+          <p className="text-xs text-muted">
+            N’entre pas dans le score : c’est le contexte dans lequel lire le signal.
+          </p>
+        </>
+      )}
+    </section>
+  )
+}
+
 /** Détail d'un signal : chaque point du score est expliqué, aucun calcul n'est caché. */
 export function SignalModal({
   coin,
   analysis,
+  trend,
   onClose,
 }: {
   coin: CoinView
   analysis: Analysis
+  trend: Trend | null
   onClose: () => void
 }) {
   return (
@@ -51,6 +97,8 @@ export function SignalModal({
             </p>
             <p className="text-sm text-muted">{SIGNAL_DESCRIPTIONS[analysis.level]}</p>
           </section>
+
+          <TrendSection trend={trend} />
 
           <section>
             <h3 className="mb-2 text-sm font-semibold">Détail du score</h3>
@@ -112,6 +160,7 @@ export function SignalModal({
         <Help topic="rsi" />
         <Help topic="macd" />
         <Help topic="signal" />
+        <Help topic="trend" />
       </div>
       <p className="mt-4 border-l-4 border-line pl-3 text-xs text-muted">{DISCLAIMER}</p>
     </Modal>

@@ -12,11 +12,12 @@ import { formatEur, formatSigned } from '../lib/format'
 import { analyze, type Analysis } from '../lib/indicators'
 import type { CoinView } from '../lib/market'
 import { DISCLAIMER, rsiZone, SIGNAL_RANK } from '../lib/signalTexts'
+import { formatGap, trend, TREND_LABELS, TREND_SHORT, type Trend } from '../lib/trend'
 
-type SortKey = 'name' | 'price' | 'change' | 'rsi' | 'macd' | 'signal'
+type SortKey = 'name' | 'price' | 'change' | 'rsi' | 'macd' | 'trend' | 'signal'
 type Sort = { key: SortKey; dir: 'asc' | 'desc' }
 
-type Row = { coin: CoinView; analysis: Analysis | 'loading' | 'error' }
+type Row = { coin: CoinView; analysis: Analysis | 'loading' | 'error'; trend: Trend | null }
 
 function sortValue(row: Row, key: SortKey): number | string {
   const a = row.analysis
@@ -32,6 +33,8 @@ function sortValue(row: Row, key: SortKey): number | string {
       return ok?.rsi ?? -Infinity
     case 'macd':
       return ok?.macd.macd ?? -Infinity
+    case 'trend':
+      return row.trend?.status === 'ok' ? row.trend.gapPct : -Infinity
     case 'signal':
       // Sans signal (données insuffisantes ou en cours), la ligne passe après les autres
       return ok ? ok.score + SIGNAL_RANK[ok.level] / 10 : -Infinity
@@ -84,6 +87,25 @@ function Header({
   )
 }
 
+function TrendCell({ trend }: { trend: Trend | null }) {
+  if (trend === null) return <span className="text-muted">—</span>
+  if (trend.status === 'insufficient') {
+    return (
+      <span className="text-xs text-muted" title="Il faut 200 jours d’historique">
+        {trend.closes}/{trend.needed} j
+      </span>
+    )
+  }
+  const color =
+    trend.position === 'above' ? 'text-up' : trend.position === 'below' ? 'text-down' : ''
+  return (
+    <span className={`whitespace-nowrap ${color}`} title={TREND_LABELS[trend.position]}>
+      {TREND_SHORT[trend.position]}
+      <span className="block text-xs text-muted">{formatGap(trend.gapPct)}</span>
+    </span>
+  )
+}
+
 function SignalCell({ analysis }: { analysis: Row['analysis'] }) {
   if (analysis === 'loading') return <span className="text-muted">Calcul…</span>
   if (analysis === 'error') return <span className="text-down">Historique indisponible</span>
@@ -115,6 +137,7 @@ export function SignalsPage() {
             coin,
             analysis:
               c === undefined ? 'loading' : c === 'error' ? 'error' : analyze(c, coin.change24hPct),
+            trend: Array.isArray(c) ? trend(c) : null,
           }
         })
         .sort((a, b) => compare(a, b, sort)),
@@ -146,11 +169,12 @@ export function SignalsPage() {
               <Header label="24 h" sortKey="change" sort={sort} onSort={onSort} />
               <Header label="RSI" sortKey="rsi" sort={sort} onSort={onSort} />
               <Header label="MACD" sortKey="macd" sort={sort} onSort={onSort} />
+              <Header label="Tendance" sortKey="trend" sort={sort} onSort={onSort} />
               <Header label="Signal" sortKey="signal" sort={sort} onSort={onSort} />
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ coin, analysis }) => {
+            {rows.map(({ coin, analysis, trend: t }) => {
               const ok = typeof analysis === 'object' && analysis.status === 'ok' ? analysis : null
               return (
                 <tr
@@ -200,6 +224,9 @@ export function SignalsPage() {
                       </span>
                     )}
                   </td>
+                  <td className="px-3 py-3 text-right tabular-nums">
+                    <TrendCell trend={t} />
+                  </td>
                   <td className="px-3 py-3 text-right">
                     <SignalCell analysis={analysis} />
                   </td>
@@ -211,7 +238,12 @@ export function SignalsPage() {
       </div>
 
       {open && typeof open.analysis === 'object' && (
-        <SignalModal coin={open.coin} analysis={open.analysis} onClose={() => setOpenId(null)} />
+        <SignalModal
+          coin={open.coin}
+          analysis={open.analysis}
+          trend={open.trend}
+          onClose={() => setOpenId(null)}
+        />
       )}
     </main>
   )

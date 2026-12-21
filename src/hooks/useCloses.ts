@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react'
 import { loadHistory } from '../lib/market'
 
-/** Jours de clôtures chargés : de quoi laisser les moyennes exponentielles se stabiliser. */
-export const CLOSES_DAYS = 200
+/**
+ * Jours de clôtures chargés : la moyenne 200 jours de la tendance de fond, plus un mois pour dire
+ * si elle monte ou descend, plus une marge (jours manquants). Laisse aussi aux moyennes
+ * exponentielles du MACD le temps de se stabiliser.
+ */
+export const CLOSES_DAYS = 240
 
 const REFRESH_MS = 5 * 60_000
 

@@ -2,7 +2,7 @@
 
 Outil éducatif : les signaux ne sont pas des conseils financiers. Les calculs sont faits dans
 l'application (`src/lib/indicators.ts`), sur les **clôtures quotidiennes** lues dans `price_history`
-(200 jours chargés). La clôture du jour est le dernier prix relevé par le collecteur : le signal peut
+(240 jours chargés). La clôture du jour est le dernier prix relevé par le collecteur : le signal peut
 donc évoluer au fil de la journée.
 
 ## Indicateurs
@@ -38,6 +38,24 @@ donc évoluer au fil de la journée.
 
 La modale d'un signal détaille chaque ligne du score avec les valeurs réelles.
 
+## Tendance de fond (moyenne 200 jours)
+
+Contexte affiché **à côté** du score, qui n'en fait pas partie (`src/lib/trend.ts`) :
+
+- **moyenne mobile simple des 200 dernières clôtures** ; le prix est « au-dessus », « en dessous »
+  ou « sur » sa moyenne, avec l'écart en % ;
+- **sens de la moyenne sur 30 jours** (en hausse, en baisse ou stable), avec sa variation en % ;
+- colonne « Tendance » triable dans l'onglet Signaux (tri sur l'écart), bloc « Tendance de fond »
+  dans la modale ; « Pas encore assez d'historique » sous 200 clôtures, sens absent sous 230.
+
+Pourquoi 200 jours et pas un an : c'est la référence la plus suivie des marchés ; une moyenne sur
+365 jours réagit bien plus tard aux retournements ; et l'historique stocké s'arrête à 365 jours (limite
+gratuite de CoinGecko), donc une moyenne sur un an ne serait calculable que pour le dernier jour,
+sans aucun recul pour « Ce signal par le passé ».
+
+Pourquoi elle n'entre pas dans le score : trop peu de recul pour la doser, et la mélanger au score
+cacherait l'information au lieu de la montrer.
+
 ## Ce signal par le passé
 
 La modale d'un signal montre ce qu'a fait le prix après chaque niveau, sur les 365 derniers jours
@@ -49,7 +67,12 @@ La modale d'un signal montre ce qu'a fait le prix après chaque niveau, sur les 
   cas en hausse (un prix inchangé ne compte pas comme une hausse) ;
 - une ligne de référence « Tous les jours » : un niveau qui ne fait pas mieux n'apporte rien ;
 - « peu de cas » sous 10 jours ; graphique du prix avec ▲ / ▼ aux entrées en zone haussière ou
-  baissière (un passage de ▲ à ▲▲ n'est pas une nouvelle entrée).
+  baissière (un passage de ▲ à ▲▲ n'est pas une nouvelle entrée) et la moyenne 200 jours en
+  pointillés ;
+- un filtre « Tous / Au-dessus / En dessous » de la moyenne 200 jours : les statistiques ne portent
+  alors que sur les jours de cette tendance de fond (la référence devient « Tous ces jours »). La
+  moyenne n'existe qu'après 200 jours : sur 365 jours d'historique, le filtre porte sur environ
+  165 jours.
 
 Limites affichées : des jours consécutifs ne sont pas des essais indépendants, un an reste court.
 

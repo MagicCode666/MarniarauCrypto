@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { FAMILIES, PROFILES, TERMS } from '../../src/lib/lexicon'
@@ -6,6 +6,17 @@ import { FAMILIES, PROFILES, TERMS } from '../../src/lib/lexicon'
 const migrations = join(import.meta.dirname, '..', 'migrations')
 const seed = readFileSync(join(migrations, '20261122100000_market.sql'), 'utf8')
 const hidden = readFileSync(join(migrations, '20261201100000_hidden_coins.sql'), 'utf8')
+// Cryptos retirées du catalogue par une migration ultérieure : delete … where coin_id = 'tether'
+const removed = new Set(
+  readdirSync(migrations)
+    .filter((n) => n.endsWith('.sql'))
+    .flatMap((n) => [
+      ...readFileSync(join(migrations, n), 'utf8').matchAll(
+        /delete from public\.coins where coin_id = '([a-z0-9-]+)'/g,
+      ),
+    ])
+    .map((m) => m[1]),
+)
 
 // Cryptos du catalogue de départ : ('bitcoin', 'BTC', 'Bitcoin', '{"Réserve de valeur"}')
 const rows = [...seed.matchAll(/\('([a-z0-9-]+)', '[A-Z]+', '[^']+', '\{([^}]*)\}'\)/g)].map(
@@ -30,8 +41,13 @@ describe('lexique', () => {
     ])
   })
 
-  it('a une fiche complète pour chaque crypto du catalogue de départ', () => {
-    for (const { id } of rows) {
+  it('voit le retrait de Tether', () => {
+    expect([...removed]).toEqual(['tether'])
+  })
+
+  it('a une fiche complète pour chaque crypto du catalogue, et aucune pour une crypto retirée', () => {
+    for (const id of removed) expect(PROFILES[id], id).toBeUndefined()
+    for (const { id } of rows.filter((r) => !removed.has(r.id))) {
       const p = PROFILES[id]
       expect(p, id).toBeDefined()
       for (const text of [p.founders, p.idea, p.strength, p.risk, p.btcCorrelation]) {

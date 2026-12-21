@@ -1,6 +1,6 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useHistory } from '../hooks/useHistory'
-import { toPoints } from '../lib/chart'
+import { toPointsOnScale } from '../lib/chart'
 import { formatEur } from '../lib/format'
 import type { SignalLevel } from '../lib/indicators'
 import type { HistoryPoint } from '../lib/market'
@@ -9,9 +9,11 @@ import {
   HORIZONS,
   signalHistory,
   type LevelStats,
+  type Regime,
   type SignalHistory,
 } from '../lib/signalHistory'
 import { SIGNAL_LABELS } from '../lib/signalTexts'
+import { smaSeries, TREND_PERIOD } from '../lib/trend'
 import { Change } from './Change'
 
 /** Jours d'historique analysés : le maximum offert par la formule gratuite de CoinGecko. */
@@ -29,6 +31,12 @@ const SHORT: Record<SignalLevel, string> = {
 }
 
 const CELL = 'px-1.5 py-2 sm:px-3'
+
+const REGIMES: { key: Regime; label: string }[] = [
+  { key: 'all', label: 'Tous' },
+  { key: 'above', label: '▲\u00a0Au-dessus moy.\u00a0200\u00a0j' },
+  { key: 'below', label: '▼\u00a0En dessous' },
+]
 
 const W = 560
 const H = 180
@@ -89,14 +97,25 @@ function dayLabel(day: string): string {
   })
 }
 
-/** Prix sur l'historique, avec ▲ aux entrées en zone haussière et ▼ aux entrées en zone baissière. */
+/**
+ * Prix sur l'historique, avec ▲ aux entrées en zone haussière, ▼ aux entrées en zone baissière et
+ * la moyenne 200 jours en pointillés (sur la même échelle que le prix).
+ */
 function SignalChart({ points, history }: { points: HistoryPoint[]; history: SignalHistory }) {
-  const pts = toPoints(
-    points.map((p) => p.close),
+  const closes = points.map((p) => p.close)
+  const sma = smaSeries(closes, TREND_PERIOD)
+  const all = [...closes, ...sma.filter((v): v is number => v !== null)]
+  const min = Math.min(...all)
+  const max = Math.max(...all)
+  const pts = toPointsOnScale(closes, min, max, W, H, PAD)
+  const smaPts = toPointsOnScale(
+    sma.map((v) => v ?? min),
+    min,
+    max,
     W,
     H,
     PAD,
-  )
+  ).filter((_, i) => sma[i] !== null)
   const ups = history.changes.filter((c) => c.direction === 'up').length
   const downs = history.changes.length - ups
   return (
@@ -114,6 +133,16 @@ function SignalChart({ points, history }: { points: HistoryPoint[]; history: Sig
           strokeWidth="1.5"
           strokeLinejoin="round"
         />
+        {smaPts.length > 1 && (
+          <polyline
+            data-testid="sma-line"
+            points={smaPts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}
+            fill="none"
+            stroke="var(--color-text)"
+            strokeWidth="1"
+            strokeDasharray="4 3"
+          />
+        )}
         {history.changes.map(({ index, direction }) => {
           const { x, y } = pts[index]
           return direction === 'up' ? (
@@ -135,6 +164,7 @@ function SignalChart({ points, history }: { points: HistoryPoint[]; history: Sig
         <span className="flex flex-wrap gap-x-4">
           <span>▲ passage en signal haussier</span>
           <span>▼ passage en signal baissier</span>
+          {smaPts.length > 1 && <span>┄ moyenne {TREND_PERIOD} jours</span>}
         </span>
         <span className="flex flex-wrap justify-between gap-x-4">
           <span>{dayLabel(points[0].day)}</span>
@@ -156,7 +186,9 @@ export function SignalHistorySection({
 }) {
   const state = useHistory(coinId, SIGNAL_HISTORY_DAYS)
   const points = useMemo(() => (state.status === 'ready' ? state.points : []), [state])
-  const history = useMemo(() => signalHistory(points), [points])
+  const [regime, setRegime] = useState<Regime>('all')
+  const history = useMemo(() => signalHistory(points, regime), [points, regime])
+  const { above, below } = history.regimeDays
 
   return (
     <section aria-label="Ce signal par le passé" className="flex flex-col gap-3">
@@ -169,16 +201,51 @@ export function SignalHistorySection({
           Historique indisponible pour le moment.
         </p>
       )}
-      {state.status === 'ready' && history.all.days === 0 && (
+      {state.status === 'ready' && history.levels.every((l) => l === null) && (
         <p className="text-sm text-muted">Pas encore assez d’historique pour juger ce signal.</p>
       )}
-      {state.status === 'ready' && history.all.days > 0 && (
+      {state.status === 'ready' && history.levels.some((l) => l !== null) && (
         <>
           <p className="text-sm text-muted">
             Pour chaque niveau : le nombre de jours où il était affiché, puis la variation moyenne
             du prix 7 et 30 jours plus tard. Un signal utile fait mieux que la ligne de référence «
             Tous les jours ».
           </p>
+          {above + below > 0 ? (
+            <div className="flex flex-col gap-1">
+              <div
+                role="group"
+                aria-label="Tendance de fond"
+                className="flex flex-wrap gap-1 text-xs sm:text-sm"
+              >
+                {REGIMES.map(({ key, label }) => (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={regime === key}
+                    onClick={() => setRegime(key)}
+                    className={`rounded-md border px-2 py-1 ${regime === key ? 'border-accent bg-accent/10 text-text' : 'border-line text-muted'}`}
+                  >
+                    {label}
+                    {key !== 'all' && ` (${key === 'above' ? above : below} j)`}
+                  </button>
+                ))}
+              </div>
+              {regime !== 'all' && (
+                <p className="text-xs text-muted">
+                  Seulement les jours où le prix était{' '}
+                  {regime === 'above' ? 'au-dessus' : 'en dessous'} de sa moyenne {TREND_PERIOD}{' '}
+                  jours. La moyenne n’existe qu’après {TREND_PERIOD} jours d’historique : ce tri
+                  porte sur moins de jours.
+                </p>
+              )}
+            </div>
+          ) : (
+            <p className="text-xs text-muted">
+              Le tri par tendance de fond apparaîtra quand l’historique dépassera {TREND_PERIOD}{' '}
+              jours.
+            </p>
+          )}
           <div className="relative overflow-x-auto rounded-lg border border-line">
             <table className="w-full border-collapse text-xs sm:text-sm">
               <thead className="bg-surface">
@@ -207,8 +274,8 @@ export function SignalHistorySection({
                   />
                 ))}
                 <Row
-                  label="Tous les jours"
-                  title="Référence : tous les jours, quel que soit le signal"
+                  label={regime === 'all' ? 'Tous les jours' : 'Tous ces jours'}
+                  title="Référence : tous les jours retenus, quel que soit le signal"
                   stats={history.all}
                 />
               </tbody>

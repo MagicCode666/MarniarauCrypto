@@ -3,6 +3,7 @@
 
 import { levelOf, scoreSeries, type SignalLevel } from './indicators'
 import type { HistoryPoint } from './market'
+import { trendSeries, type TrendPosition } from './trend'
 
 /** Horizons mesurés, en jours après le signal. */
 export const HORIZONS = [7, 30] as const
@@ -34,7 +35,14 @@ export type SignalHistory = {
   all: LevelStats
   /** Jours où le signal entre en zone haussière (▲) ou baissière (▼). */
   changes: { index: number; direction: 'up' | 'down' }[]
+  /** Position de chaque jour par rapport à sa moyenne 200 jours (null tant qu'elle manque). */
+  trends: (TrendPosition | null)[]
+  /** Jours avec un niveau, par tendance de fond (quel que soit le filtre demandé). */
+  regimeDays: Record<Exclude<Regime, 'all'>, number>
 }
+
+/** Filtre des statistiques : tous les jours, ou seulement ceux d'une tendance de fond. */
+export type Regime = 'all' | 'above' | 'below'
 
 const LEVELS: SignalLevel[] = ['strong_buy', 'buy', 'neutral', 'sell', 'strong_sell']
 
@@ -56,10 +64,17 @@ function stats(indices: number[], closes: number[]): LevelStats {
 const zone = (l: SignalLevel | null) =>
   l === 'strong_buy' || l === 'buy' ? 'up' : l === 'sell' || l === 'strong_sell' ? 'down' : null
 
-export function signalHistory(points: HistoryPoint[]): SignalHistory {
+/**
+ * Statistiques par niveau de signal. Avec `regime` = 'above' ou 'below', seuls comptent les jours
+ * où le prix était au-dessus (ou en dessous) de sa moyenne 200 jours ; les autres tableaux
+ * (niveaux, passages, tendances) restent ceux de tout l'historique.
+ */
+export function signalHistory(points: HistoryPoint[], regime: Regime = 'all'): SignalHistory {
   const closes = points.map((p) => p.close)
   const levels = scoreSeries(closes).map((s) => (s === null ? null : levelOf(s)))
-  const withLevel = levels.flatMap((l, i) => (l === null || closes[i] <= 0 ? [] : [i]))
+  const trends = trendSeries(closes)
+  const leveled = levels.flatMap((l, i) => (l === null || closes[i] <= 0 ? [] : [i]))
+  const withLevel = regime === 'all' ? leveled : leveled.filter((i) => trends[i] === regime)
 
   const byLevel = {} as Record<SignalLevel, LevelStats>
   for (const level of LEVELS) {
@@ -76,5 +91,10 @@ export function signalHistory(points: HistoryPoint[]): SignalHistory {
       changes.push({ index: i, direction: z })
   }
 
-  return { levels, byLevel, all: stats(withLevel, closes), changes }
+  const regimeDays = {
+    above: leveled.filter((i) => trends[i] === 'above').length,
+    below: leveled.filter((i) => trends[i] === 'below').length,
+  }
+
+  return { levels, byLevel, all: stats(withLevel, closes), changes, trends, regimeDays }
 }
