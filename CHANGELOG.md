@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/MagicCode666/MarniarauCrypto/compare/v0.3.0...v0.4.0) (2026-12-21)
+
+
+### Features
+
+* tendance de fond sur 200 jours et retrait de tether ([#20](https://github.com/MagicCode666/MarniarauCrypto/issues/20)) ([1287bd2](https://github.com/MagicCode666/MarniarauCrypto/commit/1287bd21ab216479a4ccbb4dbc2c4a2f85829789))
+
 ## [0.3.0](https://github.com/MagicCode666/MarniarauCrypto/compare/v0.2.0...v0.3.0) (2026-12-20)
 
 
