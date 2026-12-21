@@ -1,5 +1,5 @@
 // Contenu du Lexique : indicateurs, familles de cryptos et fiches par crypto. Textes repris du
-// prototype ; les fiches Tether, TRON et Dogecoin, le Golden Cross et le Backtest sont nouveaux.
+// prototype ; les fiches TRON et Dogecoin, le Golden Cross et le Backtest sont nouveaux.
 // Textes éducatifs écrits à la main : à relire avant de s'y fier (dates et fondateurs surtout).
 
 export type Term = {
@@ -61,6 +61,20 @@ export const TERMS: Term[] = [
     ],
     limit:
       'Le croisement arrive après le mouvement : on achète souvent déjà haut et on vend déjà bas.',
+  },
+  {
+    term: 'Moyenne 200 jours',
+    fullName: 'Moyenne mobile simple sur 200 jours — tendance de fond',
+    definition:
+      'Moyenne des 200 dernières clôtures (environ 7 mois). C’est la ligne de tendance la plus suivie des marchés : assez longue pour ignorer les rebonds de quelques semaines, assez courte pour changer de camp au fil d’un cycle.',
+    points: [
+      'Prix au-dessus → tendance de fond haussière.',
+      'Prix en dessous → tendance de fond baissière.',
+      'Le sens de la moyenne sur un mois dit si la tendance s’installe ou s’essouffle.',
+      'Dans l’onglet Signaux, elle sert de contexte : elle n’entre pas dans le score.',
+    ],
+    limit:
+      'Très lente : elle confirme une tendance longtemps après son début, et 200 jours n’a rien de magique (150 ou 250 donneraient un résultat proche).',
   },
   {
     term: 'Backtest',
@@ -229,14 +243,6 @@ export const PROFILES: Record<string, Profile> = {
     strength: 'Approche rigoureuse, consommation énergétique très faible.',
     risk: 'Développement lent, écosystème encore limité comparé à Ethereum ou Solana.',
     btcCorrelation: 'Forte',
-  },
-  tether: {
-    created: 2014,
-    founders: 'Brock Pierce, Reeve Collins et Craig Sellars (société Tether Limited)',
-    idea: 'Stablecoin : chaque USDT est censé valoir 1 dollar, grâce à des réserves détenues par l’émetteur. Sert de « monnaie de parking » pour passer d’une crypto à une autre sans repasser par une banque.',
-    strength: 'Le stablecoin le plus utilisé et le plus liquide, prix quasi fixe au quotidien.',
-    risk: 'Repose sur la confiance dans les réserves de l’émetteur ; la parité avec le dollar peut se rompre, et la régulation se durcit.',
-    btcCorrelation: 'Quasi nulle (le prix est fixe par construction)',
   },
   tron: {
     created: 2017,

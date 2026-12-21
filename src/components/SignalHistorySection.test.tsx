@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { HistoryState } from '../hooks/useHistory'
 
@@ -54,5 +54,46 @@ describe('SignalHistorySection', () => {
     historyMock.mockReturnValue({ status: 'error' })
     render(<SignalHistorySection coinId="bitcoin" current="neutral" />)
     expect(screen.getByRole('alert').textContent).toContain('indisponible')
+  })
+
+  it('sans 200 jours : pas de filtre de tendance ni de moyenne, mais une explication', () => {
+    historyMock.mockReturnValue({ status: 'ready', points: points(wave.slice(0, 150)) })
+    render(<SignalHistorySection coinId="bitcoin" current="neutral" />)
+    expect(screen.queryByRole('group', { name: 'Tendance de fond' })).toBeNull()
+    expect(screen.queryByTestId('sma-line')).toBeNull()
+    expect(screen.getByText(/apparaîtra quand l’historique dépassera 200/)).toBeTruthy()
+  })
+
+  it('filtre les statistiques selon la tendance de fond et trace la moyenne 200 jours', () => {
+    const year = Array.from(
+      { length: 365 },
+      (_, i) => 100 + 30 * Math.sin(i / 30) + 8 * Math.sin(i / 2.7) + 4 * Math.cos(i / 1.3),
+    )
+    historyMock.mockReturnValue({ status: 'ready', points: points(year) })
+    render(<SignalHistorySection coinId="bitcoin" current="neutral" />)
+    const section = screen.getByRole('region', { name: 'Ce signal par le passé' })
+    expect(within(section).getByTestId('sma-line')).toBeTruthy()
+    expect(section.textContent).toContain('┄ moyenne 200 jours')
+    const group = within(section).getByRole('group', { name: 'Tendance de fond' })
+    const [all, above, below] = within(group).getAllByRole('button')
+    expect(all.getAttribute('aria-pressed')).toBe('true')
+    const n = (b: HTMLElement) => Number(/\((\d+) j\)/.exec(b.textContent ?? '')?.[1])
+    expect(n(above)).toBeGreaterThan(0)
+    expect(n(below)).toBeGreaterThan(0)
+
+    const reference = () => within(section).getAllByRole('row').at(-1) as HTMLElement
+    const days = () => Number(within(reference()).getAllByRole('cell')[0].textContent)
+    const total = days()
+    fireEvent.click(above)
+    expect(above.getAttribute('aria-pressed')).toBe('true')
+    expect(within(reference()).getByRole('rowheader').textContent).toBe('Tous ces jours')
+    expect(days()).toBe(n(above))
+    expect(section.textContent).toContain('au-dessus de sa moyenne 200')
+    fireEvent.click(below)
+    expect(days()).toBe(n(below))
+    expect(n(above) + n(below)).toBeLessThan(total)
+    fireEvent.click(all)
+    expect(days()).toBe(total)
+    expect(within(reference()).getByRole('rowheader').textContent).toBe('Tous les jours')
   })
 })

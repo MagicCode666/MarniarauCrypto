@@ -115,3 +115,49 @@ describe('SignalsPage', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
+
+describe('SignalsPage : tendance de fond', () => {
+  function setup() {
+    closesMock.mockReturnValue({
+      bitcoin: rising(240), // dernier prix 249, moyenne 200 j = 149,5 : +66,6 %
+      ethereum: Array.from({ length: 240 }, (_, i) => 500 - i), // 261 contre 360,5 : −27,6 %
+      solana: rising(60), // moins de 200 jours
+    })
+    renderPage()
+  }
+  const rowOf = (name: string) =>
+    screen.getAllByRole('row').find((r) => within(r).queryByRole('button', { name })) as HTMLElement
+
+  it('affiche la position par rapport à la moyenne 200 jours, avec symbole et écart', () => {
+    setup()
+    expect(rowOf('Bitcoin').textContent).toContain('▲\u00a0Au-dessus+66,6 %')
+    expect(rowOf('Ethereum').textContent).toContain('▼\u00a0En dessous−27,6 %')
+    expect(rowOf('Solana').textContent).toContain('60/200 j')
+  })
+
+  it('trie par écart à la moyenne, sans tendance en dernier', () => {
+    setup()
+    fireEvent.click(screen.getByRole('button', { name: /^Tendance/ }))
+    expect(names()).toEqual(['Bitcoin', 'Ethereum', 'Solana'])
+    fireEvent.click(screen.getByRole('button', { name: /^Tendance/ }))
+    expect(names()).toEqual(['Solana', 'Ethereum', 'Bitcoin'])
+  })
+
+  it('détaille la tendance de fond dans la modale, hors du score', () => {
+    setup()
+    fireEvent.click(screen.getByRole('button', { name: 'Ethereum' }))
+    const s = within(screen.getByRole('dialog')).getByRole('region', { name: 'Tendance de fond' })
+    expect(s.textContent).toContain('▼ En dessous de sa moyenne 200 jours (−27,6 %)')
+    expect(s.textContent).toMatch(
+      /Moyenne 200 jours : 360,50\s€, ▼ en baisse sur 30 jours \(−7,7 %\)/,
+    )
+    expect(s.textContent).toContain('N’entre pas dans le score')
+  })
+
+  it('dit quand l’historique est trop court pour la tendance de fond', () => {
+    setup()
+    fireEvent.click(screen.getByRole('button', { name: 'Solana' }))
+    const s = within(screen.getByRole('dialog')).getByRole('region', { name: 'Tendance de fond' })
+    expect(s.textContent).toContain('60 jours sur les 200 nécessaires')
+  })
+})

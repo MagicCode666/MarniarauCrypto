@@ -101,9 +101,9 @@ describe('profiles', () => {
 })
 
 describe('catalogue, prix et historique', () => {
-  it('contient les 9 cryptos de départ', async () => {
+  it('contient les 8 cryptos du catalogue (9 de départ, Tether retiré)', async () => {
     const r = await db.query<{ n: number }>(`select count(*)::int as n from public.coins`)
-    expect(r.rows[0].n).toBe(9)
+    expect(r.rows[0].n).toBe(8)
   })
 
   it('un compte connecté lit le catalogue, les prix et l’historique', async () => {
@@ -114,7 +114,7 @@ describe('catalogue, prix et historique', () => {
     const c = await asUser(ids.a, `select count(*)::int as n from public.coins`)
     const p = await asUser(ids.a, `select price_eur from public.prices`)
     const h = await asUser(ids.a, `select close_eur from public.price_history`)
-    expect(c.rows[0].n).toBe(9)
+    expect(c.rows[0].n).toBe(8)
     expect(Number(p.rows[0].price_eur)).toBe(50000)
     expect(Number(h.rows[0].close_eur)).toBe(49000)
   })
@@ -146,7 +146,11 @@ describe('catalogue, prix et historique', () => {
   })
 
   it('limite le catalogue à 20 cryptos actives', async () => {
-    for (let i = 0; i < 11; i++) {
+    // On complète le catalogue jusqu'à 20 cryptos actives, quel que soit son contenu de départ
+    const start = await db.query<{ n: number }>(
+      `select count(*)::int as n from public.coins where active`,
+    )
+    for (let i = 0; i < 20 - start.rows[0].n; i++) {
       await db.query(`insert into public.coins (coin_id, symbol, name) values ($1, $2, $2)`, [
         `test-${i}`,
         `T${i}`,

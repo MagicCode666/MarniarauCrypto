@@ -24,16 +24,21 @@ Pour ajouter une crypto au catalogue : insérer une ligne dans `coins` (SQL), vo
 
 ## Lexique
 
-Deux sections : **Indicateurs** (RSI, MACD, EMA, Golden Cross, Backtest, Market Cap, Volume, Signal)
+Deux sections : **Indicateurs** (RSI, MACD, EMA, Golden Cross, Moyenne 200 jours, Backtest, Market Cap, Volume,
+Signal)
 et **Cryptos & familles** (7 familles, puis une fiche par crypto du catalogue). Les textes sont dans
 `src/lib/lexicon.ts`.
 
-- Les fiches viennent du prototype, sauf **Tether, TRON et Dogecoin**, rédigées pour cette version :
+- Les fiches viennent du prototype, sauf **TRON et Dogecoin**, rédigées pour cette version :
   dates et fondateurs sont à relire avant de s'y fier.
 - Une crypto ajoutée au catalogue sans fiche affiche « Fiche détaillée non disponible » et un lien
-  vers CoinGecko ; un test (`supabase/tests/lexicon.test.ts`) vérifie que les 9 cryptos de départ ont
-  une fiche et que chaque famille utilisée par le catalogue est décrite.
+  vers CoinGecko ; un test (`supabase/tests/lexicon.test.ts`) vérifie que chaque crypto du catalogue
+  a une fiche, qu'une crypto retirée n'en a plus, et que chaque famille utilisée est décrite.
 - Les familles sont affichées en texte (jamais par une couleur seule). Les couleurs par crypto du
   prototype sont abandonnées.
 - La migration `20261201100000_hidden_coins.sql` range Tether dans une nouvelle famille
   « Stablecoins ».
+- **Tether est retiré du catalogue** (migration `20261221100000_remove_tether.sql`) : stablecoin
+  adossé au dollar, son prix en euros ne fait que suivre le cours EUR/USD et fausse la lecture des
+  signaux. Sa fiche est supprimée ; la famille « Stablecoins » reste décrite dans le Lexique, comme
+  notion générale.

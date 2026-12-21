@@ -39,6 +39,10 @@ export const HELP = {
     title: 'Signal composite',
     body: 'Score calculé en combinant RSI, MACD et variation 24h :\n\n• RSI < 30 : +2 pts   • RSI < 45 : +1 pt\n• RSI > 70 : −2 pts   • RSI > 55 : −1 pt\n• MACD > 0 : +1 pt    • MACD < 0 : −1 pt\n• Hausse > 5% : +1 pt • Baisse > 5% : −1 pt\n\nScore ≥ 3 → Fort haussier   Score ≥ 1 → Haussier\nScore ≤ −3 → Fort baissier  Score ≤ −1 → Baissier\n\nCes signaux sont éducatifs, pas des conseils financiers.',
   },
+  trend: {
+    title: 'Tendance de fond — moyenne mobile 200 jours',
+    body: 'Moyenne des 200 dernières clôtures (environ 7 mois). C’est la ligne de tendance la plus suivie des marchés.\n\n• Prix au-dessus : tendance de fond haussière.\n• Prix en dessous : tendance de fond baissière.\n• Le sens de la moyenne sur un mois dit si cette tendance s’installe ou s’essouffle.\n\nElle n’entre pas dans le score : elle aide à le lire. En tendance baissière, un signal haussier peut n’être qu’un rebond passager : « Ce signal par le passé » permet de le vérifier.',
+  },
 } as const
 
 export const DISCLAIMER =
